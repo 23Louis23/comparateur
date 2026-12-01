@@ -1,6 +1,6 @@
 {
- "month": "2026-11",
- "used": 106,
+ "month": "2026-12",
+ "used": 0,
  "cache": {
   "books": {
    "bet365": "bet365.fr",
@@ -3550,5 +3550,5 @@
  },
  "status": "ok",
  "lastRun": "2026-11-30T22:47:48Z",
- "nextGame": "2026-12-01T00:00:00Z"
+ "nextGame": null
 }
