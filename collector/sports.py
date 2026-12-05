@@ -428,8 +428,10 @@ def winamax_market(g, title, outs, help=""):
 
 
 def winamax_bets(g, st, mid, only=None):
-    outcomes, odds = st.get("outcomes", {}), st.get("odds", {})
-    for bid, b in st.get("bets", {}).items():
+    outcomes, odds = st.get("outcomes") or {}, st.get("odds") or {}
+    for bid, b in (st.get("bets") or {}).items():
+        if not isinstance(b, dict):  # Winamax laisse parfois des paris vides (null) dans la page
+            continue
         if b.get("matchId") != mid or not b.get("available") or (only and str(bid) != str(only)):
             continue
         outs = [(outcomes.get(str(o)) or {}, odds.get(str(o))) for o in b.get("outcomes") or []]
