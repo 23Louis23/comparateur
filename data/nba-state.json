@@ -1,6 +1,6 @@
 {
  "month": "2026-12",
- "used": 19,
+ "used": 21,
  "cache": {
   "books": {
    "bet365": "bet365.fr",
@@ -3546,9 +3546,10 @@
   "892383": "Winner of EC SF1"
  },
  "miss": {
-  "bwin.fr": "2026-10-21T07:34:46Z"
+  "bwin.fr": "2026-10-21T07:34:46Z",
+  "pokerstars.fr": "2026-12-12T15:56:48Z"
  },
  "status": "ok",
- "lastRun": "2026-12-09T18:36:16Z",
- "nextGame": "2026-12-11T01:00:00Z"
+ "lastRun": "2026-12-11T15:56:48Z",
+ "nextGame": null
 }

@@ -1,51 +1,10 @@
 {
- "run": "2026-12-09T18:36:16Z",
+ "run": "2026-12-11T15:56:48Z",
  "bookmakers": {
   "bet365": "cotes reçues",
-  "pokerstars": "cotes reçues"
+  "pokerstars": "aucune cote NBA"
  },
- "par_bookmaker": {
-  "bet365": {
-   "dd": 43,
-   "ast": 196,
-   "stl": 234,
-   "3pt": 298,
-   "blk": 184,
-   "reb": 172,
-   "td": 8,
-   "pts": 305
-  },
-  "pokerstars": {
-   "pa": 9,
-   "dd": 6,
-   "ast": 30,
-   "pts": 36,
-   "pra": 8,
-   "ra": 8,
-   "3pt": 38,
-   "reb": 24
-  }
- },
- "non_reconnus": {
-  "Over Under Player Points First Quarter [p1, ligne 9.5, issues Over/Under]": 5,
-  "Player First Point [result, ligne 0.0, issues Yes/No]": 5,
-  "Over Under Player Points First Quarter [p1, ligne 7.5, issues Over/Under]": 1,
-  "Over Under Player Assists First Quarter [p1, ligne 1.5, issues Over/Under]": 1,
-  "Over Under Player Points First Quarter [p1, ligne 3.5, issues Over/Under]": 1,
-  "Over Under Player Assists First Quarter [p1, ligne 0.5, issues Over/Under]": 5,
-  "Over Under Player Points First Quarter [p1, ligne 1.5, issues Over/Under]": 1,
-  "Over Under Player Points First Quarter [p1, ligne 5.5, issues Over/Under]": 1,
-  "Over Under Player Rebounds First Quarter [p1, ligne 3.5, issues Over/Under]": 1,
-  "Over Under Player Points First Quarter [p1, ligne 6.5, issues Over/Under]": 5,
-  "Over Under Player Rebounds First Quarter [p1, ligne 2.5, issues Over/Under]": 5,
-  "Over Under Player Assists First Quarter [p1, ligne 4.5, issues Over/Under]": 5,
-  "Over Under Player Points First Quarter [p1, ligne 2.5, issues Over/Under]": 5,
-  "Over Under Player Rebounds First Quarter [p1, ligne 4.5, issues Over/Under]": 5,
-  "Over Under Player Points First Quarter [p1, ligne 4.5, issues Over/Under]": 5,
-  "Over Under Player Points First Quarter [p1, ligne 0.5, issues Over/Under]": 1,
-  "Over Under Player Assists First Quarter [p1, ligne 2.5, issues Over/Under]": 5,
-  "Over Under Player Rebounds First Quarter [p1, ligne 0.5, issues Over/Under]": 5,
-  "Over Under Player Rebounds First Quarter [p1, ligne 1.5, issues Over/Under]": 1
- },
+ "par_bookmaker": {},
+ "non_reconnus": {},
  "formats_paliers": {}
 }
