@@ -1,10 +1,55 @@
 {
- "run": "2026-12-11T15:56:48Z",
+ "run": "2026-12-12T23:49:05Z",
  "bookmakers": {
   "bet365": "cotes reçues",
-  "pokerstars": "aucune cote NBA"
+  "pokerstars": "cotes reçues"
  },
- "par_bookmaker": {},
- "non_reconnus": {},
+ "par_bookmaker": {
+  "bet365": {
+   "stl": 469,
+   "pts": 585,
+   "blk": 361,
+   "ast": 362,
+   "3pt": 578,
+   "dd": 74,
+   "reb": 337,
+   "td": 15
+  },
+  "pokerstars": {
+   "pra": 747,
+   "pa": 637,
+   "blk": 37,
+   "pr": 699,
+   "ra": 61,
+   "3pt": 299,
+   "reb": 217,
+   "pts": 326,
+   "dd": 60,
+   "ast": 222,
+   "stl": 118,
+   "td": 10
+  }
+ },
+ "non_reconnus": {
+  "Over Under Player Rebounds First Quarter [p1, ligne 3.5, issues Over/Under]": 2,
+  "Over Under Player Points First Quarter [p1, ligne 6.5, issues Over/Under]": 7,
+  "Over Under Player Assists First Quarter [p1, ligne 4.5, issues Over/Under]": 7,
+  "Over Under Player Points First Quarter [p1, ligne 3.5, issues Over/Under]": 4,
+  "Over Under Player Assists First Quarter [p1, ligne 2.5, issues Over/Under]": 7,
+  "Over Under Player Rebounds First Quarter [p1, ligne 4.5, issues Over/Under]": 7,
+  "Over Under Player Points First Quarter [p1, ligne 9.5, issues Over/Under]": 7,
+  "Over Under Player Points First Quarter [p1, ligne 0.5, issues Over/Under]": 3,
+  "Over Under Player Rebounds First Quarter [p1, ligne 1.5, issues Over/Under]": 4,
+  "Over Under Player Points First Quarter [p1, ligne 4.5, issues Over/Under]": 7,
+  "Over Under Player Rebounds First Quarter [p1, ligne 2.5, issues Over/Under]": 7,
+  "Player First Point [result, ligne 0.0, issues Yes/No]": 7,
+  "Over Under Player Points First Quarter [p1, ligne 1.5, issues Over/Under]": 4,
+  "Over Under Player Assists First Quarter [p1, ligne 1.5, issues Over/Under]": 4,
+  "Over Under Player Rebounds First Quarter [p1, ligne 0.5, issues Over/Under]": 7,
+  "Over Under Player Assists First Quarter [p1, ligne 0.5, issues Over/Under]": 7,
+  "Over Under Player Points First Quarter [p1, ligne 2.5, issues Over/Under]": 7,
+  "Over Under Player Points First Quarter [p1, ligne 5.5, issues Over/Under]": 3,
+  "Over Under Player Points First Quarter [p1, ligne 7.5, issues Over/Under]": 1
+ },
  "formats_paliers": {}
 }
