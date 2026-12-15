@@ -1,42 +1,9 @@
 {
- "run": "2026-12-14T17:46:08Z",
+ "run": "2026-12-15T13:34:05Z",
  "bookmakers": {
-  "bet365": "cotes reçues",
-  "pokerstars": "aucune cote NBA"
+  "bet365": "cotes reçues"
  },
- "par_bookmaker": {
-  "bet365": {
-   "td": 28,
-   "reb": 495,
-   "3pt": 826,
-   "stl": 676,
-   "dd": 115,
-   "ast": 529,
-   "pts": 856,
-   "blk": 528
-  }
- },
- "non_reconnus": {
-  "Over Under Player Rebounds First Quarter [p1, ligne 1.5, issues Over/Under]": 6,
-  "Over Under Player Points First Quarter [p1, ligne 1.5, issues Over/Under]": 4,
-  "Over Under Player Points First Quarter [p1, ligne 2.5, issues Over/Under]": 11,
-  "Over Under Player Rebounds First Quarter [p1, ligne 4.5, issues Over/Under]": 11,
-  "Over Under Player Assists First Quarter [p1, ligne 4.5, issues Over/Under]": 11,
-  "Over Under Player Points First Quarter [p1, ligne 6.5, issues Over/Under]": 11,
-  "Over Under Player Assists First Quarter [p1, ligne 1.5, issues Over/Under]": 6,
-  "Over Under Player Rebounds First Quarter [p1, ligne 0.5, issues Over/Under]": 11,
-  "Over Under Player Points First Quarter [p1, ligne 3.5, issues Over/Under]": 6,
-  "Over Under Player Points First Quarter [p1, ligne 4.5, issues Over/Under]": 11,
-  "Over Under Player Assists First Quarter [p1, ligne 0.5, issues Over/Under]": 11,
-  "Over Under Player Rebounds First Quarter [p1, ligne 2.5, issues Over/Under]": 11,
-  "Player First Point [result, ligne 0.0, issues Yes/No]": 11,
-  "Over Under Player Points First Quarter [p1, ligne 9.5, issues Over/Under]": 11,
-  "Over Under Player Assists First Quarter [p1, ligne 2.5, issues Over/Under]": 11,
-  "Over Under Player Points First Quarter [p1, ligne 5.5, issues Over/Under]": 4,
-  "Over Under Player Points First Quarter [p1, ligne 0.5, issues Over/Under]": 2,
-  "Over Under Player Points First Quarter [p1, ligne 8.5, issues Over/Under]": 1,
-  "Over Under Player Points First Quarter [p1, ligne 7.5, issues Over/Under]": 2,
-  "Over Under Player Rebounds First Quarter [p1, ligne 3.5, issues Over/Under]": 1
- },
+ "par_bookmaker": {},
+ "non_reconnus": {},
  "formats_paliers": {}
 }
