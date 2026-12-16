@@ -1,9 +1,41 @@
 {
- "run": "2026-12-15T13:34:05Z",
+ "run": "2026-12-16T17:40:25Z",
  "bookmakers": {
-  "bet365": "cotes reçues"
+  "bet365": "cotes reçues",
+  "pokerstars": "aucune cote NBA"
  },
- "par_bookmaker": {},
- "non_reconnus": {},
+ "par_bookmaker": {
+  "bet365": {
+   "pts": 1189,
+   "td": 30,
+   "3pt": 1157,
+   "ast": 726,
+   "blk": 760,
+   "stl": 957,
+   "reb": 729,
+   "dd": 152
+  }
+ },
+ "non_reconnus": {
+  "Player First Point [result, ligne 0.0, issues Yes/No]": 13,
+  "Over Under Player Points First Quarter [p1, ligne 4.5, issues Over/Under]": 13,
+  "Over Under Player Rebounds First Quarter [p1, ligne 2.5, issues Over/Under]": 13,
+  "Over Under Player Points First Quarter [p1, ligne 2.5, issues Over/Under]": 13,
+  "Over Under Player Assists First Quarter [p1, ligne 0.5, issues Over/Under]": 13,
+  "Over Under Player Points First Quarter [p1, ligne 9.5, issues Over/Under]": 13,
+  "Over Under Player Assists First Quarter [p1, ligne 2.5, issues Over/Under]": 13,
+  "Over Under Player Rebounds First Quarter [p1, ligne 4.5, issues Over/Under]": 13,
+  "Over Under Player Points First Quarter [p1, ligne 6.5, issues Over/Under]": 13,
+  "Over Under Player Assists First Quarter [p1, ligne 4.5, issues Over/Under]": 13,
+  "Over Under Player Rebounds First Quarter [p1, ligne 0.5, issues Over/Under]": 13,
+  "Over Under Player Points First Quarter [p1, ligne 1.5, issues Over/Under]": 1,
+  "Over Under Player Rebounds First Quarter [p1, ligne 3.5, issues Over/Under]": 1,
+  "Over Under Player Points First Quarter [p1, ligne 5.5, issues Over/Under]": 1,
+  "Over Under Player Points First Quarter [p1, ligne 3.5, issues Over/Under]": 1,
+  "Over Under Player Assists First Quarter [p1, ligne 1.5, issues Over/Under]": 1,
+  "Over Under Player Points First Quarter [p1, ligne 0.5, issues Over/Under]": 1,
+  "Over Under Player Points First Quarter [p1, ligne 7.5, issues Over/Under]": 1,
+  "Over Under Player Rebounds First Quarter [p1, ligne 1.5, issues Over/Under]": 1
+ },
  "formats_paliers": {}
 }
