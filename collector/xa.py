@@ -55,12 +55,27 @@ def update(cache):
     return read
 
 
+SHIFTS = (1, 2, -1)  # NBA.com saute parfois un match entier (Nuggets-Pacers du 7/11 : absent de ses stats de suivi)
+
+
 def by_game(x, key, s):
     """xA de chaque match du journal ESPN `s` (None si inconnu). Le match est retrouvé par son rang dans la saison ;
-    le nombre de passes doit être le même des deux côtés, sinon on préfère ne rien afficher."""
+    le nombre de passes doit être le même des deux côtés, sinon on préfère ne rien afficher.
+    Si les rangs ne collent pas (NBA.com a sauté un match), on essaie un décalage : il faut qu'il remette au moins
+    3 des 5 matchs d'accord, sans aucun désaccord."""
     games = (x or {}).get("games", {}).get(key, {})
-    out = []
-    for i, row in enumerate(s["g"]):
-        hit = games.get(str(s.get("sn", 0) - i)) if i < s["n"] - s["prev"] else None
-        out.append(hit[1] if hit and hit[0] == row[2] else None)
-    return out
+    cur = s["n"] - s["prev"]  # matchs de la saison en cours parmi les 5
+
+    def look(d):
+        hits = [games.get(str(s.get("sn", 0) - i - d)) if i < cur else None for i in range(len(s["g"]))]
+        pairs = [(h, row) for h, row in zip(hits, s["g"]) if h]
+        return hits, sum(h[0] == row[2] for h, row in pairs), sum(h[0] != row[2] for h, row in pairs)
+
+    hits, ok, bad = look(0)
+    if bad:
+        for d in SHIFTS:
+            moved, ok2, bad2 = look(d)
+            if not bad2 and ok2 >= 3 and ok2 > ok:
+                hits = moved
+                break
+    return [h[1] if h and h[0] == row[2] else None for h, row in zip(hits, s["g"])]

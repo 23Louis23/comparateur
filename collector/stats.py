@@ -2,6 +2,8 @@
 
 - effectifs : site.api.espn.com/.../teams/{équipe}/roster → identifiant ESPN de chaque joueur
 - journal   : site.web.api.espn.com/.../athletes/{id}/gamelog?season=AAAA → stats match par match
+- scores    : site.api.espn.com/.../scoreboard?dates=AAAAMMJJ → dès qu'une équipe a fini un match, ses joueurs sont
+              relus (sinon toutes les 6 h), et encore à chaque passage tant qu'ESPN n'a pas ajouté ce match au journal
 
 Les 5 derniers matchs officiels (saison régulière + playoffs, sans la pré-saison) ; en début de
 saison, complétés par la fin de la saison précédente."""
@@ -18,14 +20,34 @@ ESPN_TEAM = {"ATL": "atl", "BOS": "bos", "BKN": "bkn", "CHA": "cha", "CHI": "chi
              "ORL": "orl", "PHI": "phi", "PHX": "phx", "POR": "por", "SAC": "sac", "SAS": "sa", "TOR": "tor",
              "UTA": "utah", "WAS": "wsh"}
 COLS = ["pts", "reb", "ast", "3pt", "stl", "blk", "tov", "min", "fgm", "fga", "ftm", "fta", "3pa"]  # ordre des valeurs stockées par match
+SCOREBOARD = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=%s"
 ROSTER_HOURS = 24
 PLAYER_HOURS = 6
+WAIT_HOURS = 6  # après le coup d'envoi : tant qu'ESPN n'a pas mis le match dans le journal, on le relit à chaque passage
 MAX_PER_RUN = 150  # journaux lus par passage (le reste au passage suivant)
 
 
 def season_year(d=None):
     d = d or now()
     return d.year + 1 if d.month >= 9 else d.year  # saison 2026-27 → 2027 chez ESPN
+
+
+def finished():
+    """Dernier match terminé de chaque équipe, d'après les tableaux de scores ESPN d'hier et d'aujourd'hui (dates
+    américaines) → {abbr: (id ESPN du match, coup d'envoi ISO UTC)}."""
+    by_espn = {v.upper(): k for k, v in ESPN_TEAM.items()}
+    us = now() - timedelta(hours=5)
+    out = {}
+    for day in (us - timedelta(days=1), us):
+        for e in json.loads(get(SCOREBOARD % day.strftime("%Y%m%d"))).get("events") or []:
+            c = (e.get("competitions") or [{}])[0]
+            if not ((c.get("status") or {}).get("type") or {}).get("completed"):
+                continue
+            for t in c.get("competitors") or []:
+                abbr = by_espn.get(((t.get("team") or {}).get("abbreviation") or "").upper())
+                if abbr and e.get("date", "") > out.get(abbr, ("", ""))[1]:
+                    out[abbr] = (e["id"], e["date"])
+    return out
 
 
 def roster(abbr):
@@ -102,16 +124,34 @@ def run(published, cache):
     for abbr in abbrs:
         for pid, name in rosters[abbr]["players"]:
             ids[norm_name(name)] = (pid, abbr, name)
+    try:
+        ended = finished()
+    except Exception:  # noqa: BLE001 — sans tableau de scores, on garde le rythme normal (toutes les 6 h)
+        ended = {}
+
+    def after_game(key):
+        """Son équipe a fini un match depuis la dernière lecture : il faut relire tout de suite."""
+        game = ended.get(ids[key][1]) if key in ids else None
+        return bool(game) and (players.get(key) or {}).get("seen") != game[0]
+
     done = 0
-    for key in sorted(wanted, key=lambda k: players.get(k, {}).get("at", "")):  # les plus anciens d'abord
+    for key in sorted(wanted, key=lambda k: (not after_game(k), players.get(k, {}).get("at", ""))):  # après match, puis les plus anciens
         if key not in ids or done >= MAX_PER_RUN:
             continue
         pid, abbr, name = ids[key]
         old = players.get(key)
-        if old and old.get("id") == pid and now() - datetime.fromisoformat(old["at"][:-1] + "+00:00") < timedelta(hours=PLAYER_HOURS):
+        if old and old.get("id") == pid and not after_game(key) \
+                and now() - datetime.fromisoformat(old["at"][:-1] + "+00:00") < timedelta(hours=PLAYER_HOURS):
             continue
         try:
-            players[key] = {"id": pid, "team": abbr, "name": name, "at": iso(now()), **last5(pid)}
+            new = {"id": pid, "team": abbr, "name": name, "at": iso(now()), **last5(pid)}
+            game = ended.get(abbr)
+            seen = (old or {}).get("seen")
+            if game:  # match noté comme lu s'il est dans le journal, ou si le joueur n'a sans doute pas joué
+                kickoff = datetime.fromisoformat(game[1].replace("Z", "+00:00"))
+                if new["dates"][:1] == [game[1][:10]] or now() - kickoff > timedelta(hours=WAIT_HOURS):
+                    seen = game[0]
+            players[key] = {**new, "seen": seen} if seen else new
         except Exception:  # noqa: BLE001 — un joueur raté sera repris au passage suivant
             pass
         done += 1
