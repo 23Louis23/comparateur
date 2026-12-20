@@ -375,7 +375,8 @@ def unibet_market(g, gd, outs):
             s = g.side(d.split(" [")[0])
             if s:
                 g.add("%shcp|%s|%s" % (pre, s, key_line(o["spread"])), x)
-        elif gd.startswith("Plus / Moins Points") and "Equipe" not in gd and (full or half) and o.get("spread") is not None:
+        # total du match seulement : pas « - Equipe - », ni « - Joueur - » (points d'un buteur, vu en décembre 2026)
+        elif re.match(r"^Plus / Moins Points - (80 Mins|Match|TR|1ère Mi-Temps)$", gd, re.I) and o.get("spread") is not None:
             side = "over" if d.startswith("Plus") else "under" if d.startswith("Moins") else None
             if side:
                 g.add("%stot|%s|%s" % (pre, key_line(o["spread"]), side), x)
