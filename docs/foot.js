@@ -6,7 +6,7 @@
   const STAT_KEYS = COLUMNS.map(([k]) => k);
   const stored = k => { try { return localStorage.getItem(k); } catch { return null; } };
   const store = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
-  const foot = { enc: null, data: null, key: stored(KEY_STORE), n: stored('footN') === '5' ? 5 : 3, sort: null, side: 0, full: false,
+  const foot = { enc: null, data: null, key: stored(KEY_STORE), n: [5, 10].includes(Number(stored('footN'))) ? Number(stored('footN')) : 3, sort: null, side: 0, full: false,
                  busy: false, at: 0, missing: false, wrong: false, opening: false };
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -215,7 +215,7 @@
     if (foot.data) {
       const id = matchId();
       body = `<div class="ft-top"><h2>Analyse map foot</h2>
-        <div class="ft-seg">${[3, 5].map(n => `<button class="${foot.n === n ? 'on' : ''}" data-ftn="${n}">${n} matchs</button>`).join('')}</div>
+        <div class="ft-seg">${[3, 5, 10].map(n => `<button class="${foot.n === n ? 'on' : ''}" data-ftn="${n}">${n} matchs</button>`).join('')}</div>
         <span class="ft-at small">Données ${ago(foot.data.at)}</span><button class="ft-lockbtn" data-ftlock="1">Verrouiller</button></div>
         ${id ? renderMatch(id) : renderList()}`;
     }
