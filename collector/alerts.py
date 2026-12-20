@@ -112,7 +112,7 @@ def find(games, labels, local):
                         found.append(dict(kind="cote", key=(g["id"], p["id"], stat, "c" + cut), player=p["name"], cat=cat,
                                           short="Oui" if yes else cut + "+",
                                           long="réalise un %s" % cat.lower() if yes else "palier %s ou plus" % cut,
-                                          hit=hit, odds=odds, match=match, g=g, p=p))
+                                          hit=hit, odds=odds, all=cell["o"], match=match, g=g, p=p))
             for stat, lines in (p.get("lines") or {}).items():
                 cat = labels.get(stat, stat)
                 for line, sides in lines.items():
@@ -124,7 +124,7 @@ def find(games, labels, local):
                             found.append(dict(kind="cote", key=(g["id"], p["id"], stat, side + line), player=p["name"], cat=cat,
                                               short="%s %s" % (word, line.replace(".", ",")),
                                               long="ligne %s de %s" % (word, line.replace(".", ",")),
-                                              hit=hit, odds=odds, match=match, g=g, p=p))
+                                              hit=hit, odds=odds, all=sides.get(side, {}), match=match, g=g, p=p))
                     if over and under:
                         bo, o = max(over.items(), key=lambda kv: kv[1])
                         bu, u = max(under.items(), key=lambda kv: kv[1])
@@ -231,19 +231,22 @@ def find_line_gaps(games, labels, local):
 
 
 def gap_entries(games, labels, local):
-    """Écarts de ligne en cours, pour la page « Écarts » du site : toutes les lignes de chaque bookmaker
-    ({ligne: [cote Plus, cote Moins]}), sa ligne à l'équilibre (« main ») et le lien vers le match."""
+    """Écarts de ligne en cours, pour la page « Écarts » du site : toutes les lignes de chaque bookmaker qui propose
+    la stat ({ligne: [cote Plus, cote Moins]}), sa ligne à l'équilibre (« main ») et le lien vers le match. Les
+    bookmakers qui n'ont pas servi à la comparaison (cotes lues il y a plus de FRESH_MIN min) sont marqués « old »."""
     out = []
     for f in find_line_gaps(games, labels, local):
         g, p, stat = f["g"], f["p"], f["key"][2]
         books = {}
         for line, sides in p["lines"][stat].items():
             for b in set(sides.get("over", {})) | set(sides.get("under", {})):
-                if b in f["ok"]:
-                    books.setdefault(b, {"lines": {}, "url": (g.get("links") or {}).get(b)})["lines"][line] = \
-                        [sides.get("over", {}).get(b), sides.get("under", {}).get(b)]
-        for b, (line, _, _) in f["all"].items():
+                books.setdefault(b, {"lines": {}, "url": (g.get("links") or {}).get(b)})["lines"][line] = \
+                    [sides.get("over", {}).get(b), sides.get("under", {}).get(b)]
+        every = set(books)
+        for b, (line, _, _) in {**balanced_by_book(p["lines"][stat], every), **f["all"]}.items():
             books[b]["main"] = next(l for l in books[b]["lines"] if float(l) == line)
+        for b in every - f["ok"]:
+            books[b]["old"] = True
         out.append({"id": "|".join(f["key"]), "kind": "prop", "game": g["id"], "player": p["id"], "name": p["name"],
                     "stat": stat, "cat": f["cat"], "start": g["date"], "home": g["home"], "away": g["away"],
                     "gap": f["gap"], "lo": f["lo"][0], "hi": f["hi"][0], "books": books})
@@ -252,7 +255,8 @@ def gap_entries(games, labels, local):
 
 def odds_entries(games, labels, local):
     """Cotes anormales en cours sur les joueurs (un bookmaker nettement au-dessus des autres), pour la page
-    « Écarts » du site : la cote de chaque bookmaker sur la sélection, et le lien vers le match."""
+    « Écarts » du site : la cote de chaque bookmaker qui propose la sélection, et le lien vers le match. Celles qui
+    n'ont pas servi à la comparaison (lues il y a plus de FRESH_MIN min, ou anciennes cotes OddsPapi) sont « old »."""
     out = []
     for f in find(games, labels, local):
         if f["kind"] != "cote":
@@ -260,7 +264,8 @@ def odds_entries(games, labels, local):
         g, p = f["g"], f["p"]
         out.append({"id": "|".join(f["key"]), "kind": "odds", "game": g["id"], "player": p["id"], "name": p["name"],
                     "stat": f["key"][2], "cat": f["cat"], "sel": f["short"], "start": g["date"], "home": g["home"], "away": g["away"],
-                    "best": f["hit"][0], "books": {b: {"odds": o, "url": (g.get("links") or {}).get(b)} for b, o in f["odds"].items()}})
+                    "best": f["hit"][0], "books": {b: dict({"odds": o, "url": (g.get("links") or {}).get(b)}, **({} if b in f["odds"] else {"old": True}))
+                                                   for b, o in f["all"].items()}})
     return out
 
 
@@ -410,9 +415,12 @@ def sure_lines(legs, what, names):
     return rows
 
 
-def sure_entry(gain, legs, what, url):
-    """Champs d'un surebet pour la page « Écarts » (url(bookmaker) → page du match chez lui)."""
+def sure_entry(gain, legs, what, url, odds=None):
+    """Champs d'un surebet pour la page « Écarts » (url(bookmaker) → page du match chez lui). odds : {clé: {bookmaker:
+    cote}} du match, pour montrer sous chaque pari la cote des autres bookmakers qui le proposent."""
     bets, back = stakes(legs)
+    others = lambda k, b: [{"book": x, "odds": o, "url": url(x)} for x, o in sorted((odds or {}).get(k, {}).items(), key=lambda kv: -kv[1]) if x != b]
     return {"kind": "sure", "cat": "Surebet", "gain": round(gain * 100, 1), "gap": round(gain * 100, 1),
             "stake": round(sum(bets), 2), "back": round(back, 2),
-            "legs": [{"book": b, "sel": what(k), "odds": o, "stake": m, "url": url(b)} for (k, b, o), m in zip(legs, bets)]}
+            "legs": [{"book": b, "sel": what(k), "odds": o, "stake": m, "url": url(b), "others": others(k, b)}
+                     for (k, b, o), m in zip(legs, bets)]}

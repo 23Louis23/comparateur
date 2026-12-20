@@ -555,10 +555,10 @@ def page_gaps(found, sures):
     """Cotes anormales en cours, pour la page « Écarts » du site : tous les marchés (résultat, double chance,
     handicap…), et pour les marqueurs d'essai le nom du joueur en titre ; surebets sur les handicaps et les totaux."""
     out = []
-    for ref, members, market, gain, legs in sures:
+    for ref, members, market, gain, legs, odds in sures:
         x = {"id": "%s|%s|%s|sure|%s" % (ref.home, ref.away, ref.start.date(), market), "sport": "rugby",
              "name": market_name(ref, legs[0][0]), "start": iso(ref.start), "home": ref.home, "away": ref.away, "league": ref.league}
-        x.update(alerts.sure_entry(gain, legs, leg_text(ref), lambda b: members[b][0].url))
+        x.update(alerts.sure_entry(gain, legs, leg_text(ref), lambda b: members[b][0].url, odds))
         out.append(x)
     for ref, members, key, bb, best, by in found:
         k = key.split("|")
@@ -616,9 +616,9 @@ def main():
             if best <= (MAX_ODDS_TRY if key.startswith("try") else MAX_ODDS) and best >= second * EDGE:
                 found.append((ref, members, key, bb, best, by))
         if len(members) > 1:
-            sures += [(ref, members, market, gain, legs) for market, (gain, legs) in alerts.surebets(odds, leg).items()]
+            sures += [(ref, members, market, gain, legs, odds) for market, (gain, legs) in alerts.surebets(odds, leg).items()]
     # une énorme erreur qui crée un surebet n'est signalée qu'une fois, comme surebet
-    covered = {(id(ref), market) for ref, _, market, _, _ in sures}
+    covered = {(id(ref), market) for ref, _, market, _, _, _ in sures}
     found = [f for f in found if (id(f[0]), (leg(f[2]) or ("",))[0]) not in covered]
     if "--diag" in sys.argv:  # contrôle du rapprochement : matchs communs, marchés comparés, plus gros écarts
         print("matchs par nombre de bookmakers :", collections.Counter(len(m) for _, m in groups))
@@ -638,7 +638,7 @@ def main():
         del sent[k]
     recent = alerts.recent_subjects(sent, alerts.subject_eu)
     todo = []
-    for ref, members, market, gain, legs in sures:
+    for ref, members, market, gain, legs, _ in sures:
         ks = sorted({alerts.subject_eu("%s|%s|%s|sure|%s" % (((g.away, g.home) if inv else (g.home, g.away)) + (ref.start.date(), market)))
                      for g, inv in members.values()})
         if recent.intersection(ks):

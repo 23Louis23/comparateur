@@ -497,11 +497,11 @@ def page_gaps(gaps, sures, found):
                     "books": {b: {"main": key_line(bal[b][0]) if b in bal else None, "url": members[b][0].url,
                                   "lines": {l: [v.get("over"), v.get("under")] for l, v in lines.items()}}
                               for b, lines in books.items()}})
-    for ref, members, market, gain, legs in sures:
+    for ref, members, market, gain, legs, odds in sures:
         x = {"id": "%s|%s|%s|sure|%s" % (ref.home, ref.away, ref.start.date(), market), "sport": "nba" if ref.nba else "europe",
              "name": market_name(ref, legs[0][0]), "start": iso(ref.start), "home": ref.home, "away": ref.away,
              "league": "NBA" if ref.nba else ref.league}
-        x.update(alerts.sure_entry(gain, legs, leg_text(ref), lambda b: members[b][0].url))
+        x.update(alerts.sure_entry(gain, legs, leg_text(ref), lambda b: members[b][0].url, odds))
         out.append(x)
     return out
 
@@ -617,8 +617,8 @@ def main():
         for b, (g, inv) in members.items():
             for key, o in g.sel.items():
                 odds.setdefault(swap(key) if inv else key, {})[b] = o
-        sures += [(ref, members, market, gain, legs) for market, (gain, legs) in alerts.surebets(odds, leg).items()]
-    covered = {(id(ref), market) for ref, _, market, _, _ in sures}
+        sures += [(ref, members, market, gain, legs, odds) for market, (gain, legs) in alerts.surebets(odds, leg).items()]
+    covered = {(id(ref), market) for ref, _, market, _, _, _ in sures}
     found = [f for f in found if (id(f[0]), (leg(f[2]) or ("",))[0]) not in covered]
     PAGE.parent.mkdir(exist_ok=True)
     PAGE.write_text(json.dumps({"at": iso(now()), "gaps": page_gaps(gaps, sures, found)}, ensure_ascii=False))
@@ -635,7 +635,7 @@ def main():
             alerts.odds_fr(bal[hi_b][2]), " · ".join("%s %s" % (BOOK_NAMES[b], ln(v[0])) for b, v in sorted(bal.items(), key=lambda kv: kv[1][0])),
             ref.home, ref.away, when(ref.start))
         todo.append((title, msg, members[lo_b][0].url, k, gap))
-    for ref, members, market, gain, legs in sures:
+    for ref, members, market, gain, legs, _ in sures:
         k = "%s|%s|%s|sure|%s" % (ref.home, ref.away, ref.start.date(), market)
         if k in recent:
             continue

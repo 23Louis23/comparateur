@@ -962,7 +962,7 @@ def compare(groups, sp):
             if old:
                 stale.update((b, v[b][1]) for b in old)
             else:
-                sures.append(dict(ref=ref, v=v, market=market, gain=gain, legs=legs))
+                sures.append(dict(ref=ref, v=v, market=market, gain=gain, legs=legs, odds=odds))
                 found = [f for f in found if f[0] is not ref or (leg(f[2]) or ("",))[0] != market]
     return found, lines, sures, stale
 
@@ -1019,7 +1019,7 @@ def page_gaps(sp_id, sp, found, lines, sures):
         ref, v = x["ref"], x["v"]
         e = {"id": "%s|%s|%s|sure|%s" % (ref.home, ref.away, ref.start.date(), x["market"]), "sport": sp_id,
              "name": market_name(sp, ref, x["legs"][0][0]), "start": iso(ref.start), "home": ref.home, "away": ref.away, "league": ref.league}
-        e.update(alerts.sure_entry(x["gain"], x["legs"], leg_text(sp, ref), lambda b: v[b][1].url))
+        e.update(alerts.sure_entry(x["gain"], x["legs"], leg_text(sp, ref), lambda b: v[b][1].url, x["odds"]))
         out.append(e)
     return out
 

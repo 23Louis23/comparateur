@@ -526,11 +526,17 @@ function renderGaps() {
   </section>`;
 }
 
+// Cote affichée sur un écart mais pas prise en compte dans le calcul (lue il y a trop longtemps)
+const OLD_NOTE = 'cote lue il y a plus de 20 min, pas prise en compte dans l’écart';
+const OLD_TIP = 'Cote lue il y a plus de 20 min : pas prise en compte dans l’écart';
+
 function gapCard(x) {
   const prop = x.kind === 'prop', d = new Date(x.start);
   const fmtL = l => (!prop && Number(l) > 0 ? '+' : '') + String(l).replace('.', ',');
-  const books = Object.keys(x.books).sort((a, b) => Number(x.books[a].main ?? 1e9) - Number(x.books[b].main ?? 1e9));
-  const mains = books.map(b => x.books[b].main).filter(l => l != null).map(Number);
+  // tous les bookmakers qui proposent la stat ; ceux dont la cote est trop ancienne pour la comparaison (« old ») en gris, à la fin
+  const books = Object.keys(x.books).sort((a, b) => !!x.books[a].old - !!x.books[b].old || Number(x.books[a].main ?? 1e9) - Number(x.books[b].main ?? 1e9));
+  const old = books.filter(b => x.books[b].old);
+  const mains = books.filter(b => !x.books[b].old).map(b => x.books[b].main).filter(l => l != null).map(Number);
   const lines = [...new Set(books.flatMap(b => Object.keys(x.books[b].lines)))].sort((a, b) => Number(a) - Number(b));
   const near = l => Number(l) >= Math.min(...mains) - 2 && Number(l) <= Math.max(...mains) + 2;
   const far = lines.filter(l => !near(l)).length;
@@ -553,7 +559,7 @@ function gapCard(x) {
     const v = x.books[b].lines[l];
     if (!v) return '<td class="gm-na">·</td>';
     const main = x.books[b].main === l;
-    return `<td class="${main ? 'main' : ''} ${main && (b === x.lo || b === x.hi) ? 'ext' : ''}">${link(b,
+    return `<td class="${main ? 'main' : ''} ${main && (b === x.lo || b === x.hi) ? 'ext' : ''} ${x.books[b].old ? 'old' : ''}">${link(b,
       `<span class="gm-o"><i class="up">${prop ? '▲' : ''}</i>${odd(b, l, 0)}</span><span class="gm-o"><i class="down">${prop ? '▼' : ''}</i>${odd(b, l, 1)}</span>`, 'gm-c')}</td>`;
   };
   return `<article class="gap-card ${open ? 'open' : ''}">
@@ -570,10 +576,10 @@ function gapCard(x) {
     ${bets ? `<div class="gc-bets">${bets}</div>` : ''}
     <div class="gm-wrap"><table class="gm">
       <thead><tr><th class="gm-line">${prop ? 'Ligne' : `Handicap ${esc(h ? h.nick : x.home)}`}</th>${books.map(b =>
-        `<th class="${b === x.lo || b === x.hi ? 'ext' : ''}">${bk(b)} ${esc(bookName(b))}</th>`).join('')}</tr></thead>
+        `<th class="${b === x.lo || b === x.hi ? 'ext' : ''} ${x.books[b].old ? 'old' : ''}"${x.books[b].old ? ` title="${OLD_TIP}"` : ''}>${bk(b)} ${esc(bookName(b))}</th>`).join('')}</tr></thead>
       <tbody>${lines.map(l => `<tr class="${near(l) ? '' : 'gm-far'}"><th class="gm-line num">${fmtL(l)}</th>${books.map(b => cell(b, l)).join('')}</tr>`).join('')}</tbody>
     </table></div>
-    <div class="gc-foot small">${prop ? '▲ cote Plus · ▼ cote Moins' : `En haut : ${esc(x.home)} · en bas : ${esc(x.away)}`} · encadré : ligne à l'équilibre du bookmaker
+    <div class="gc-foot small">${prop ? '▲ cote Plus · ▼ cote Moins' : `En haut : ${esc(x.home)} · en bas : ${esc(x.away)}`} · encadré : ligne à l'équilibre du bookmaker${old.length ? ` · en gris : ${OLD_NOTE}` : ''}
       ${far ? `<button class="gm-more" data-gapmore="${esc(x.id)}">${open ? 'Masquer les lignes éloignées' : `Voir les ${far} autres lignes`}</button>` : ''}</div>
   </article>`;
 }
@@ -689,13 +695,17 @@ function sureCard(x) {
     return l.url ? `<a class="gc-bet lnk" href="${esc(l.url)}" target="_blank" rel="noopener" title="Ouvrir le match chez ${esc(bookName(l.book))}">${inner}</a>`
       : `<span class="gc-bet">${inner}</span>`;
   };
+  const others = l => l.others?.length ? `<div class="sc-oth small">Ailleurs : ${l.others.map(o => {
+    const t = `${esc(bookName(o.book))} <b>${fmt(o.odds)}</b>`;
+    return o.url ? `<a href="${esc(o.url)}" target="_blank" rel="noopener" title="Ouvrir le match chez ${esc(bookName(o.book))}">${t}</a>` : `<span>${t}</span>`;
+  }).join(' · ')}</div>` : '';
   return `<article class="gap-card">
     <div class="gc-top">
       <span class="gc-name">${esc(x.name)}</span>
       <span class="gc-gap sure">surebet +${String(x.gain).replace('.', ',')} %</span>
     </div>
     <div class="gc-match">${esc(x.home)} – ${esc(x.away)} · ${esc(dayLabel(d))} ${timeFmt.format(d)}${x.league && x.league !== 'NBA' ? ` · ${esc(x.league)}` : ''}</div>
-    <div class="gc-bets">${x.legs.map(leg).join('')}</div>
+    <div class="gc-bets">${x.legs.map(l => `<div class="sc-leg">${leg(l)}${others(l)}</div>`).join('')}</div>
     <div class="gc-foot small"><span>Pour ${eur(x.stake)} € misés : au moins <b>${eur(x.back)} €</b> récupérés, quel que soit le score.</span><span>Les cotes bougent vite : vérifiez-les chez chaque bookmaker avant de jouer.</span></div>
   </article>`;
 }
@@ -707,8 +717,10 @@ function oddsCard(x) {
   const books = Object.entries(x.books).sort((p, q) => q[1].odds - p[1].odds);
   const chip = ([b, v]) => {
     const inner = `${bk(b)}<span class="oc-bn">${esc(bookName(b))}</span><b class="num">${fmt(v.odds)}</b>`;
-    const cls = `oc-chip ${b === x.best ? 'best' : ''}`;
-    return v.url ? `<a class="${cls} lnk" href="${esc(v.url)}" target="_blank" rel="noopener" title="Ouvrir le match chez ${esc(bookName(b))}">${inner}</a>` : `<span class="${cls}">${inner}</span>`;
+    const cls = `oc-chip ${b === x.best ? 'best' : ''} ${v.old ? 'old' : ''}`;
+    const tip = v.old ? `${OLD_TIP} · ` : '';
+    return v.url ? `<a class="${cls} lnk" href="${esc(v.url)}" target="_blank" rel="noopener" title="${tip}Ouvrir le match chez ${esc(bookName(b))}">${inner}</a>`
+      : `<span class="${cls}"${tip ? ` title="${OLD_TIP}"` : ''}>${inner}</span>`;
   };
   return `<article class="gap-card">
     <div class="gc-top">
@@ -720,6 +732,7 @@ function oddsCard(x) {
     <div class="gc-match">${esc(match)} · ${esc(dayLabel(d))} ${timeFmt.format(d)}${x.league && !x.game ? ` · ${esc(x.league)}` : ''}</div>
     ${gapHistory(x)}
     <div class="oc-books">${books.map(chip).join('')}</div>
+    ${books.some(([, v]) => v.old) ? `<div class="gc-foot small">En gris : ${OLD_NOTE}</div>` : ''}
   </article>`;
 }
 
