@@ -120,7 +120,8 @@ europe.GENERIC.discard("city")  # Manchester City / Manchester United
 europe.GENERIC |= {"fc", "afc", "cf", "sc", "ssc", "ac", "us", "rc", "sv", "fk", "nk", "calcio", "cd", "ud", "sd", "rcd",
                    "ogc", "osc", "sco", "fsv", "spvgg", "vfl", "vfb", "tsg", "bsc", "ec", "se", "cr", "sad", "1907", "1899",
                    "1846", "1909", "1913", "1860", "1904", "1900", "1910", "04", "05", "09", "96", "98", "01",
-                   "hc", "hk", "kc", "vc", "vk", "ks", "thw"}
+                   "hc", "hk", "kc", "vc", "vk", "ks", "thw",
+                   "saint", "st", "ste", "sainte", "vb", "volley", "volleyball", "ball"}
 europe.ALIAS.update({"man": "manchester", "utd": "united", "come": "como", "atl": "atletico", "wolves": "wolverhampton",
                      "spurs": "tottenham", "psg": "paris", "gladbach": "monchengladbach", "mgladbach": "monchengladbach",
                      "lisbonne": "lisbon", "lisboa": "lisbon", "porto": "porto", "bruges": "brugge", "copenhague": "kobenhavn",
@@ -682,39 +683,54 @@ def score(x, y):
     return 2 * common + 1 if common else 1 if close(x, y) else 0
 
 
+WOMEN = re.compile(r"\((?:f|w|fem|fém|women)\)|\bf\.(?=\s|$)|\bwomen\b|\bladies\b|\bdames\b|f[ée]minin|\bsaforelle\b", re.I)
+
+
+def women(g):
+    """Match féminin ? « Saint Die des Vosges VB (F) », « Aras Kargo SK (W) », « Minas F. », « Ligue A (F) »…"""
+    return bool(WOMEN.search(" ".join((g.home or "", g.away or "", g.league or ""))))
+
+
 def same(a, b):
-    """→ None (pas le même match) ou inversé ? Le sens qui ressemble le plus l'emporte (derbys : Real / Atlético Madrid)."""
+    """→ None (pas le même match) ou (ressemblance, inversé ?). Le sens qui ressemble le plus l'emporte (derbys :
+    Real / Atlético Madrid). Un match féminin n'est jamais rapproché d'un match masculin (Saint-Dié (F) – Cannes (F)
+    n'est pas Saint-Nazaire – Cannes)."""
     if a.start and b.start and abs((a.start - b.start).total_seconds()) > 2.5 * 3600:
+        return None
+    if women(a) != women(b):
         return None
     ah, aa, bh, ba = tokens(a.home), tokens(a.away), tokens(b.home), tokens(b.away)
     d1, d2, i1, i2 = score(ah, bh), score(aa, ba), score(ah, ba), score(aa, bh)
     direct, inverse = (d1 + d2 if d1 and d2 else 0), (i1 + i2 if i1 and i2 else 0)
     if direct > inverse:
-        return False
+        return direct, False
     if inverse > direct:
-        return True
+        return inverse, True
     return None
 
 
 def group_games(per_book):
+    """Chaque match rejoint le groupe qui lui ressemble le plus (pas le premier venu) ; à égalité, on ne devine pas."""
     groups = []  # [(référence, {book: (Game, inversé)})]
+
+    def best(g, b, ok=lambda ref: True, alone=False):
+        cands = sorted(((m[0], ref, members, m[1]) for ref, members in groups if b not in members and ok(ref)
+                        for m in [same(ref, g)] if m), key=lambda c: -c[0])
+        if not cands or (len(cands) > 1 and (alone or cands[1][0] == cands[0][0])):
+            return None
+        return cands[0]
+
     for b in ("pmu", "winamax", "betclic"):  # bookmakers qui donnent l'heure du match dans leur liste
         for g in per_book.get(b, []):
-            best = None
-            for ref, members in groups:
-                inv = same(ref, g)
-                if inv is not None and b not in members:
-                    best = (ref, members, inv)
-                    break
-            if best:
-                best[1][b] = (g, best[2])
+            c = best(g, b)
+            if c:
+                c[2][b] = (g, c[3])
             else:
                 groups.append((g, {b: (g, False)}))
     for g in per_book.get("unibet", []):  # Unibet : noms tirés de l'adresse, heure connue seulement par la page du match
-        cands = [(ref, members, inv) for ref, members in groups if "unibet" not in members
-                 and ref.start < now() + timedelta(hours=DETAIL_H["unibet"]) for inv in [same(ref, g)] if inv is not None]
-        if len(cands) == 1:
-            cands[0][1]["unibet"] = (g, cands[0][2])
+        c = best(g, "unibet", lambda ref: ref.start < now() + timedelta(hours=DETAIL_H["unibet"]), alone=True)
+        if c:
+            c[2]["unibet"] = (g, c[3])
     return groups
 
 
