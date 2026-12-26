@@ -677,8 +677,19 @@ def get_list(b, sp, cache):
 
 
 # ------------------------------------------------------------------ rapprochement des matchs
+# Mots portés par beaucoup d'équipes : seuls, ils ne prouvent rien (West Bromwich / West Ham, Lincoln City / Norwich City)
+WEAK = {"west", "east", "north", "south", "city", "united", "town", "county", "rovers", "wanderers", "athletic", "albion",
+        "real", "sporting", "sport", "sports", "sp", "spor", "atletico", "racing", "stade", "dynamo", "dinamo", "lokomotiv", "spartak",
+        "new", "los", "san", "santa", "bay", "state", "university", "avenir", "union", "olympique", "hapoel", "maccabi",
+        "bld", "belediye", "belediyesi", "belediyesii", "buyuksehir", "genclik", "kulubu"}
+
+
 def score(x, y):
-    """Ressemblance de deux noms d'équipe : mots communs, puis abréviations (0 : rien en commun)."""
+    """Ressemblance de deux noms d'équipe : mots communs, puis abréviations (0 : rien en commun).
+    Si chacun a un mot distinctif, il en faut un en commun : « West Ham » n'est pas « West Bromwich »."""
+    sx, sy = x - WEAK, y - WEAK
+    if sx and sy and not close(sx, sy):
+        return 0
     common = len(x & y)
     return 2 * common + 1 if common else 1 if close(x, y) else 0
 
