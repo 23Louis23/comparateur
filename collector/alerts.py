@@ -17,6 +17,8 @@ SITE = "https://23louis23.github.io/comparateur/"
 EDGE = 1.30          # meilleure cote ≥ 2e meilleure × 1,30 (elle sort seule du lot)
 MIN_BOOKS = 3        # au moins 3 bookmakers sur la même sélection
 MAX_ODDS = 4.0       # au-delà, les écarts entre bookmakers sont normaux
+BIG = 2.5            # énorme erreur (tous sports) : au moins 2,5 fois la cote des autres, sans plafond et dès 2 bookmakers…
+BIG_REF = 6.0        # … si ailleurs la cote ne dépasse pas 6 (entre 15 et 40 sur un outsider, l'écart est normal)
 FRESH_MIN = 20       # seules les cotes lues en direct depuis moins de 20 min comptent (Betclic : relu toutes les 15 min)
 REPEAT_HOURS = 24    # une même alerte part au plus une fois par 24 h, même si la ligne ou la cote bouge entre-temps
 MAX_PUSH = 5         # au-delà, un seul message récapitulatif
@@ -77,13 +79,18 @@ def fresh_books(g, local):
             if b in local and datetime.fromisoformat(t[:-1] + "+00:00") > limit}
 
 
+def big_error(best, second, edge=BIG, ref=BIG_REF):
+    """Énorme erreur : marqueur d'essai à 20 chez l'un, 2,25 chez les autres (Hulleu, Winamax, 27/12/2026)."""
+    return second <= ref and best >= second * edge
+
+
 def outlier(odds):
     """{book: cote} → (book, cote, 2e meilleure cote) si un bookmaker sort nettement du lot."""
-    if len(odds) < MIN_BOOKS:
+    if len(odds) < 2:
         return None
     book, best = max(odds.items(), key=lambda kv: kv[1])
     second = max(o for b, o in odds.items() if b != book)
-    if best <= MAX_ODDS and best >= second * EDGE:
+    if big_error(best, second) or (len(odds) >= MIN_BOOKS and best <= MAX_ODDS and best >= second * EDGE):
         return book, best, second
     return None
 

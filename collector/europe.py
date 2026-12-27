@@ -265,7 +265,7 @@ def fetch_unibet():
     for path, eid in sorted(links):
         lg = path.split("/")[2] + "/" + path.split("/")[3]
         nba = lg == "usa/nba"
-        if not nba and (lg.startswith("usa/") or lg.endswith("-f") or "femmes" in lg or EXCLUDE.search(lg.replace("-", " ").replace("/", " "))):
+        if lg.startswith("cotes-boostees") or not nba and (lg.startswith("usa/") or lg.endswith("-f") or "femmes" in lg or EXCLUDE.search(lg.replace("-", " ").replace("/", " "))):
             continue
         raw = page(unibet.BASE + path)
         m = raw and re.search(r'<script[^>]*id="serverApp-state"[^>]*>(.*?)</script>', raw, re.S)
@@ -336,6 +336,16 @@ def bc_state(html):
             yield v["response"]["payload"]
 
 
+def bc_sels(mk, main=True):
+    """Sélections ouvertes d'un marché Betclic → [(nom, cote)]. Selon le marché, elles sont rangées dans selectionMatrix,
+    mainSelections (résultat, vainqueur) ou splitCardGroups (buteurs, marqueurs d'essai)."""
+    sels = [s for row in mk.get("selectionMatrix") or [] for s in row.get("selections") or []]
+    sels += [s for grp in mk.get("splitCardGroups") or [] for s in grp.get("selections") or []]
+    sels += (mk.get("mainSelections") or []) if main else []
+    sels = [(s.get("selectionOneof") or {}).get("selection") or s for s in sels]
+    return [((s.get("name") or "").strip(), s.get("odds")) for s in sels if s.get("status") == 1 and s.get("odds")]
+
+
 def fetch_betclic():
     base = "https://www.betclic.fr"
     top = get(base + "/basketball-sbasketball")
@@ -365,32 +375,27 @@ def fetch_betclic():
             for sc in (p.get("match") or {}).get("subCategories") or []:
                 for mk in sc.get("markets") or []:
                     name = mk.get("name") or ""
-                    for row in mk.get("selectionMatrix") or []:
-                        for sel in row.get("selections") or []:
-                            s = (sel.get("selectionOneof") or {}).get("selection") or {}
-                            if s.get("status") != 1:
-                                continue
-                            lab, odds = (s.get("name") or "").strip(), s.get("odds")
-                            if name == "Vainqueur du match":
-                                side = g.side(lab)
-                                if side:
-                                    g.add("win|" + side, odds)
-                            elif name == "Nombre total de points":
-                                m = re.match(r"^([+-]) de ([\d.,]+)$", lab)
-                                if m:
-                                    g.add("tot|%s|%s" % (key_line(m.group(2)), "over" if m.group(1) == "+" else "under"), odds)
-                            elif name.startswith("Nombre total de points - "):
-                                side = g.side(name[len("Nombre total de points - "):])
-                                m = re.match(r"^([+-]) de ([\d.,]+)$", lab)
-                                if side and m:
-                                    g.add("tt|%s|%s|%s" % (side, key_line(m.group(2)), "over" if m.group(1) == "+" else "under"), odds)
-                            elif name == "Écart de points entre les équipes":
-                                m1 = re.match(r"^(.*\S) gagne de (\d+) ou \+$", lab)
-                                m2 = re.match(r"^(.*\S) ne perd pas ou perd de (\d+) ou -$", lab)
-                                if m1 and g.side(m1.group(1)):
-                                    g.add("hcp|%s|%s" % (g.side(m1.group(1)), key_line(-(int(m1.group(2)) - 0.5))), odds)
-                                elif m2 and g.side(m2.group(1)):
-                                    g.add("hcp|%s|%s" % (g.side(m2.group(1)), key_line(int(m2.group(2)) + 0.5)), odds)
+                    for lab, odds in bc_sels(mk):
+                        if name == "Vainqueur du match":
+                            side = g.side(lab)
+                            if side:
+                                g.add("win|" + side, odds)
+                        elif name == "Nombre total de points":
+                            m = re.match(r"^([+-]) de ([\d.,]+)$", lab)
+                            if m:
+                                g.add("tot|%s|%s" % (key_line(m.group(2)), "over" if m.group(1) == "+" else "under"), odds)
+                        elif name.startswith("Nombre total de points - "):
+                            side = g.side(name[len("Nombre total de points - "):])
+                            m = re.match(r"^([+-]) de ([\d.,]+)$", lab)
+                            if side and m:
+                                g.add("tt|%s|%s|%s" % (side, key_line(m.group(2)), "over" if m.group(1) == "+" else "under"), odds)
+                        elif name == "Écart de points entre les équipes":
+                            m1 = re.match(r"^(.*\S) gagne de (\d+) ou \+$", lab)
+                            m2 = re.match(r"^(.*\S) ne perd pas ou perd de (\d+) ou -$", lab)
+                            if m1 and g.side(m1.group(1)):
+                                g.add("hcp|%s|%s" % (g.side(m1.group(1)), key_line(-(int(m1.group(2)) - 0.5))), odds)
+                            elif m2 and g.side(m2.group(1)):
+                                g.add("hcp|%s|%s" % (g.side(m2.group(1)), key_line(int(m2.group(2)) + 0.5)), odds)
         games.append(g)
     return games
 
@@ -556,7 +561,7 @@ def main():
             second = sorted(by.values(), reverse=True)[1]
             if leg(key) and not (best <= alerts.HUGE_MAX and best >= second * alerts.HUGE):
                 continue  # handicap, total : énorme erreur seulement (les surebets sont cherchés à part)
-            if best <= MAX_ODDS and best >= second * EDGE:
+            if alerts.big_error(best, second) or (best <= MAX_ODDS and best >= second * EDGE):
                 found.append((ref, members, key, bb, best, by))
     if "--diag" in sys.argv:  # contrôle du rapprochement : matchs communs, sélections comparées, plus gros écarts
         import collections

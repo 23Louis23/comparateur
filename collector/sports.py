@@ -53,12 +53,13 @@ import europe  # noqa: E402
 import pmu  # noqa: E402
 import winamax  # noqa: E402
 from common import Blocked, get, iso, now  # noqa: E402
-from europe import EGame, bc_state, close, key_line, num, when  # noqa: E402
+from europe import EGame, bc_sels, bc_state, close, key_line, num, when  # noqa: E402
 
 EDGE = 1.50          # meilleure cote ≥ 2e meilleure × 1,50
 MAX_ODDS = 6.0       # au-delà, les écarts entre bookmakers sont normaux (outsiders, défenseurs buteurs…)
 PLAYER_EDGE = 1.60   # joueurs (buteur, passeur…) : prix plus dispersés d'un site à l'autre, seuil plus haut…
 PLAYER_MAX = 5.0     # …et cotes plus basses seulement
+PLAYER_BIG = (3.0, 4.0)  # énorme erreur sur un joueur : 3 fois la cote des autres, si elle ne dépasse pas 4 (remplaçants : 5 ou 20 selon le site)
 REL_EDGE = 1.40      # et l'écart doit dépasser de 40 % l'écart habituel entre ces deux sites sur ce marché, dans ce match
 FRESH_MIN = 20       # une alerte ne part que sur des cotes lues il y a moins de 20 min
 DETAIL_H = {"pmu": 24, "winamax": 24, "betclic": 24, "unibet": 6}  # pages de match lues jusqu'à N h avant le coup d'envoi
@@ -573,8 +574,11 @@ def detail_betclic(g, d):
     for p in bc_state(raw):
         for sc in (p.get("match") or {}).get("subCategories") or []:
             for mk in sc.get("markets") or []:
-                sels = [s for row in mk.get("selectionMatrix") or [] for s in row.get("selections") or []]
-                betclic_market(d, mk.get("name") or "", betclic_sels(sels))
+                betclic_market(d, mk.get("name") or "", bc_sels(mk, main=False))  # le résultat vient de la liste, plus fraîche
+                if mk.get("name") in B_PLAYER:  # « Joueur décisif » : sous-marchés « 1 fois ou + », « 2 fois ou + »…
+                    for sm in mk.get("groupMarkets") or []:
+                        if sm.get("name") == "1 fois ou +":
+                            betclic_market(d, mk["name"], bc_sels(sm, main=False))
     return True
 
 
@@ -921,6 +925,9 @@ def outlier(key, by, base):
     norm = base.get((kind, b1, b2), 1.0)
     norm = norm if bb == b1 else 1 / norm
     if best <= top and best >= second * edge and best >= second * norm * REL_EDGE:
+        return bb, best, sb
+    big = PLAYER_BIG if kind in PLAYER_KINDS else (alerts.BIG, alerts.BIG_REF)
+    if not leg(key) and best >= second * norm * big[0] and alerts.big_error(best, second, *big):  # sans plafond de cote
         return bb, best, sb
     return None
 

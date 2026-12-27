@@ -45,8 +45,6 @@ from europe import EGame, bc_state, key_line, num, same_game, when  # noqa: E402
 EDGE = 1.50          # meilleure cote ≥ autre cote × 1,50
 MAX_ODDS = 10.0      # au-delà, les écarts entre bookmakers sont normaux (un outsider à 8 contre 4 ailleurs reste une erreur)
 MAX_ODDS_TRY = 6.0   # marqueurs d'essai : les avants à 8-10 varient beaucoup d'un bookmaker à l'autre
-HUGE = 2.5           # énorme erreur : au moins 2,5 fois la cote des autres, sans plafond (marqueur à 20 au lieu de 2, vu le 27/12/2026)…
-HUGE_REF = 6.0       # … si ailleurs la cote ne dépasse pas 6 (entre 15 et 40 sur un outsider, l'écart est normal)
 HORIZON_H = 168      # une semaine : les cotes du week-end sortent dès le lundi
 STATE = HERE / "build" / "rugby-state.json"
 PAGE = HERE / "build" / "gaps-rugby.json"  # écarts en cours sur les joueurs, publiés sur le site par collect.py
@@ -424,12 +422,7 @@ def fetch_betclic():
         for p in bc_state(raw):
             for sc in (p.get("match") or {}).get("subCategories") or []:
                 for mk in sc.get("markets") or []:
-                    sels = [(sel.get("selectionOneof") or {}).get("selection") or {} for row in mk.get("selectionMatrix") or []
-                            for sel in row.get("selections") or []]
-                    sels += mk.get("mainSelections") or []  # résultat du match
-                    sels += [sel for grp in mk.get("splitCardGroups") or [] for sel in grp.get("selections") or []]  # marqueurs d'essai
-                    outs = [(s.get("name") or "", s.get("odds")) for s in sels if s.get("status") == 1]
-                    betclic_market(g, mk.get("name") or "", outs)
+                    betclic_market(g, mk.get("name") or "", europe.bc_sels(mk))
         games.append(g)
     return games
 
@@ -630,7 +623,7 @@ def main():
             if leg(key) and not (best <= alerts.HUGE_MAX and best >= second * alerts.HUGE):
                 continue  # handicap, total : énorme erreur seulement (les surebets sont cherchés à part)
             usual = best <= (MAX_ODDS_TRY if key.startswith("try") else MAX_ODDS) and best >= second * EDGE
-            if usual or (second <= HUGE_REF and best >= second * HUGE):
+            if usual or alerts.big_error(best, second):
                 found.append((ref, members, key, bb, best, by))
         if len(members) > 1:
             sures += [(ref, members, market, gain, legs, odds) for market, (gain, legs) in alerts.surebets(odds, leg).items()]
