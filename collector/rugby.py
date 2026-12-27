@@ -3,7 +3,8 @@
 Rugby à XV et à XIII — alertes et page « Écarts » : écart de cote ≥ 50 % entre deux bookmakers sur une
 même sélection, sur tous les marchés que l'on sait rapprocher d'un bookmaker à l'autre ; sur les handicaps et les
 totaux (match, 1re mi-temps, équipe), seulement les surebets (≥ 1 % de gain garanti) et les énormes erreurs (cote au moins 2 fois plus haute
-qu'ailleurs). Compétitions féminines et rugby à 7 exclus.
+qu'ailleurs). Hors handicaps et totaux, une énorme erreur (cote au moins 2,5 fois plus haute qu'ailleurs, où elle ne
+dépasse pas 6) alerte sans plafond de cote. Compétitions féminines et rugby à 7 exclus.
 
 Bookmakers : PMU (flux Kambi), Winamax, Unibet, Betclic (pages rendues côté serveur).
 Sélections comparées (clés normalisées, côté « home »/« away »/« draw » de chaque bookmaker) :
@@ -44,6 +45,8 @@ from europe import EGame, bc_state, key_line, num, same_game, when  # noqa: E402
 EDGE = 1.50          # meilleure cote ≥ autre cote × 1,50
 MAX_ODDS = 10.0      # au-delà, les écarts entre bookmakers sont normaux (un outsider à 8 contre 4 ailleurs reste une erreur)
 MAX_ODDS_TRY = 6.0   # marqueurs d'essai : les avants à 8-10 varient beaucoup d'un bookmaker à l'autre
+HUGE = 2.5           # énorme erreur : au moins 2,5 fois la cote des autres, sans plafond (marqueur à 20 au lieu de 2, vu le 27/12/2026)…
+HUGE_REF = 6.0       # … si ailleurs la cote ne dépasse pas 6 (entre 15 et 40 sur un outsider, l'écart est normal)
 HORIZON_H = 168      # une semaine : les cotes du week-end sortent dès le lundi
 STATE = HERE / "build" / "rugby-state.json"
 PAGE = HERE / "build" / "gaps-rugby.json"  # écarts en cours sur les joueurs, publiés sur le site par collect.py
@@ -332,8 +335,8 @@ def fetch_unibet():
     games = []
     for path in sorted(links):
         lg = "/".join(path.split("/")[2:4])
-        if lg.endswith("-f") or EXCLUDE.search(lg.replace("-", " ")):
-            continue
+        if lg.endswith("-f") or lg.startswith("cotes-boostees") or EXCLUDE.search(lg.replace("-", " ")):
+            continue  # « cotes boostées » : même affiche qu'un vrai match, dont elle prendrait la place
         raw = page(unibet.BASE + path)
         m = raw and re.search(r'<script[^>]*id="serverApp-state"[^>]*>(.*?)</script>', raw, re.S)
         evs = (json.loads(m.group(1)).get("EventsDetail", {}).get("events") or []) if m else []
@@ -349,12 +352,12 @@ def fetch_unibet():
             gd = group.get("description") or ""
             for market in group.get("markets") or []:
                 outs = [o for o in market.get("outcomes") or [] if not o.get("suspended") and not o.get("hidden")]
-                unibet_market(g, gd, outs)
+                unibet_market(g, gd, outs, market.get("description") or "")
         games.append(g)
     return games
 
 
-def unibet_market(g, gd, outs):
+def unibet_market(g, gd, outs, md=""):
     full = re.search(r"- (80 Mins|Match|TR)$", gd)
     half = re.search(r"- 1ère Mi-Temps$", gd, re.I)
     pre = "ht" if half else ""
@@ -387,6 +390,10 @@ def unibet_market(g, gd, outs):
         elif gd.startswith("Mi-temps / Fin de match") or gd.startswith("Mi-Temps / Fin de Match"):
             if htft(g, d):
                 g.add("htft|" + htft(g, d), x)
+        elif gd == "Marqueur d'essai":  # groupe de deux marchés : « Marqueur essai » et « 1er Marqueur essai » (5 fois plus haut)
+            title = {"marqueur essai": "Marqueur d'essai", "1er marqueur essai": "1er marqueur d'essai"}.get(md.strip().lower())
+            if title:
+                try_market(title, g, [(d, x)])
         elif "essai" in gd.lower():
             try_market(gd, g, [(d, x)])
 
@@ -417,8 +424,11 @@ def fetch_betclic():
         for p in bc_state(raw):
             for sc in (p.get("match") or {}).get("subCategories") or []:
                 for mk in sc.get("markets") or []:
-                    outs = [(s.get("name") or "", s.get("odds")) for row in mk.get("selectionMatrix") or [] for sel in row.get("selections") or []
-                            for s in [(sel.get("selectionOneof") or {}).get("selection") or {}] if s.get("status") == 1]
+                    sels = [(sel.get("selectionOneof") or {}).get("selection") or {} for row in mk.get("selectionMatrix") or []
+                            for sel in row.get("selections") or []]
+                    sels += mk.get("mainSelections") or []  # résultat du match
+                    sels += [sel for grp in mk.get("splitCardGroups") or [] for sel in grp.get("selections") or []]  # marqueurs d'essai
+                    outs = [(s.get("name") or "", s.get("odds")) for s in sels if s.get("status") == 1]
                     betclic_market(g, mk.get("name") or "", outs)
         games.append(g)
     return games
@@ -450,13 +460,18 @@ def betclic_market(g, name, outs):
                 g.add("%shcp|%s|%s" % (pre, g.side(m1.group(1)), key_line(-(int(m1.group(2)) - 0.5))), x)
             elif m2 and g.side(m2.group(1)):
                 g.add("%shcp|%s|%s" % (pre, g.side(m2.group(1)), key_line(int(m2.group(2)) + 0.5)), x)
-        elif base == "Nombre total de points" or base.startswith("Nombre total de points - "):
+        elif base in ("Nombre total de points", "Nombre de points") or re.match(r"^Nombre total de points - |^.+ - Total de points$", base):
             m = re.match(r"^([+-]) de ([\d.,]+)$", lab)
             side = m and ("over" if m.group(1) == "+" else "under")
-            if m and base == "Nombre total de points":
+            team = re.sub(r"^Nombre total de points - | - Total de points$", "", base)
+            if m and team == base:
                 g.add("%stot|%s|%s" % (pre, key_line(m.group(2)), side), x)
-            elif m and not half and g.side(base[len("Nombre total de points - "):]):
-                g.add("tt|%s|%s|%s" % (g.side(base[len("Nombre total de points - "):]), key_line(m.group(2)), side), x)
+            elif m and not half and g.side(team):
+                g.add("tt|%s|%s|%s" % (g.side(team), key_line(m.group(2)), side), x)
+        elif name == "1ère équipe à inscrire 10 points":
+            s = "none" if lab.lower().startswith("aucune") else g.side(lab)
+            if s:
+                g.add("f10|" + s, x)
         elif name == "Mi-temps avec le plus de points marqués":
             k = {"1ère mi-temps": "first", "2ème mi-temps": "second", "nul": "equal"}.get(lab.lower())
             if k:
@@ -614,7 +629,8 @@ def main():
             ratios.append((best / second, key, ref, by))
             if leg(key) and not (best <= alerts.HUGE_MAX and best >= second * alerts.HUGE):
                 continue  # handicap, total : énorme erreur seulement (les surebets sont cherchés à part)
-            if best <= (MAX_ODDS_TRY if key.startswith("try") else MAX_ODDS) and best >= second * EDGE:
+            usual = best <= (MAX_ODDS_TRY if key.startswith("try") else MAX_ODDS) and best >= second * EDGE
+            if usual or (second <= HUGE_REF and best >= second * HUGE):
                 found.append((ref, members, key, bb, best, by))
         if len(members) > 1:
             sures += [(ref, members, market, gain, legs, odds) for market, (gain, legs) in alerts.surebets(odds, leg).items()]
