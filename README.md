@@ -3,7 +3,7 @@
 Site : https://23louis23.github.io/comparateur/ (démo : `?demo=1`)
 
 Pour chaque match NBA, une ligne par joueur avec tous les paliers (cuts) proposés
-par Unibet, Winamax, PMU, bwin et PokerStars, et la cote de chaque bookmaker.
+par Unibet, Winamax, PMU, Betclic, NetBet, bwin et PokerStars, et la cote de chaque bookmaker.
 Statistiques : points, rebonds, passes, paniers à 3 pts, combinaisons (P+R+A, P+R,
 P+A, R+A), interceptions, contres, balles perdues, double-double, triple-double.
 

@@ -36,6 +36,7 @@ sys.path.insert(0, str(HERE / "books"))
 
 import alerts  # noqa: E402
 import europe  # noqa: E402
+import netbet  # noqa: E402
 import pmu  # noqa: E402
 import unibet  # noqa: E402
 import winamax  # noqa: E402
@@ -49,7 +50,7 @@ HORIZON_H = 168      # une semaine : les cotes du week-end sortent dès le lundi
 STATE = HERE / "build" / "rugby-state.json"
 PAGE = HERE / "build" / "gaps-rugby.json"  # écarts en cours sur les joueurs, publiés sur le site par collect.py
 EXCLUDE = re.compile(r"\(F\)|\sF\.(?:\s|$)|F[ée]minin|Femmes|Women|WXV|[ÉE]lite 1|Sevens|\bà 7\b", re.I)
-BOOK_NAMES = {"pmu": "PMU", "winamax": "Winamax", "unibet": "Unibet", "betclic": "Betclic"}
+BOOK_NAMES = {"pmu": "PMU", "winamax": "Winamax", "unibet": "Unibet", "betclic": "Betclic", "netbet": "NetBet"}
 BETCLIC = "https://www.betclic.fr"
 
 # Noms d'équipes : traductions et surnoms d'un bookmaker à l'autre (« Stade Rochelais » ↔ « La Rochelle »)
@@ -485,8 +486,63 @@ def betclic_market(g, name, outs):
         try_market(name, g, outs)
 
 
+# ------------------------------------------------------------------ NetBet
+def fetch_netbet():
+    found = {}
+    for sport in ("rugby", "rugby-a-xiii"):
+        top = netbet.page("%s/%s" % (netbet.BASE, sport)) or ""
+        for raw in [top] + [netbet.page(netbet.BASE + c) or "" for c in netbet.competitions(top, sport) if not c.endswith("-f")]:
+            found.update({e["id"]: e for e in netbet.events(raw)})
+    games = []
+    for e in found.values():
+        if EXCLUDE.search("%s %s %s" % (e["league"], e["home"], e["away"])) or not in_window(e["start"]):
+            continue
+        raw = netbet.page(e["url"])
+        if raw is None:
+            continue
+        g = EGame("netbet", e["start"], e["home"], e["away"], e["league"], e["url"])
+        for title, outs in netbet.bets(raw):
+            netbet_market(g, title, outs)
+        games.append(g)
+    return games
+
+
+def netbet_market(g, title, outs):
+    """Titres exacts seulement : « … 1ère mi-temps », « … pour Harlequins », « Dernier marqueur » ont chacun le leur."""
+    simple = {"Qui va gagner le match ?": "res", "Qui va gagner le match ? (remboursé si match nul)": "dnb",
+              "Qui va gagner la 1ère mi-temps ?": "ht"}.get(title)
+    total = {"Plus ou moins de points ?": "tot", "Plus ou moins de points en 1ère mi-temps ?": "httot"}.get(title)
+    hcp = {"Handicap - Qui va gagner le match ?": "hcp", "Handicap 2 choix - Qui va gagner le match ?": "hcp",
+           "Handicap - Qui va gagner la 1ère mi-temps ?": "hthcp"}.get(title)
+    team = "mi-temps" not in title and re.match(r"^Plus ou moins de points pour (.*\S) \?$", title)
+    for lab, x in outs:
+        side, line = ("over" if lab.startswith("Plus de") else "under" if lab.startswith("Moins de") else None), lab.rsplit(" ", 1)[-1]
+        if simple:
+            s = who(g, lab)
+            if s and (s != "draw" or simple != "dnb"):
+                g.add("%s|%s" % (simple, s), x)
+        elif total and side:
+            g.add("%s|%s|%s" % (total, key_line(line), side), x)
+        elif team and side and g.side(team.group(1)):
+            g.add("tt|%s|%s|%s" % (g.side(team.group(1)), key_line(line), side), x)
+        elif hcp:  # « (+6.5) Harlequins » : ligne de l'équipe nommée
+            m = re.match(r"^\(([+-]?[\d.,]+)\) (.*\S)$", lab)
+            if m and g.side(m.group(2)):
+                g.add("%s|%s|%s" % (hcp, g.side(m.group(2)), key_line(m.group(1))), x)
+        elif title == "Double Chance" and dc(g, lab):
+            g.add("dc|" + dc(g, lab), x)
+        elif title == "Mi-temps/Résultat final" and htft(g, lab):
+            g.add("htft|" + htft(g, lab), x)
+        elif title == "Qui va marquer en 1er 10 points ?":
+            s = "none" if lab.startswith("Aucune") else g.side(lab.split(" - Premier")[0])
+            if s:
+                g.add("f10|" + s, x)
+    if "marqueur d'essai" in title.lower():
+        try_market(title, g, outs)
+
+
 # ------------------------------------------------------------------ comparaison et alertes
-FETCHERS = {"pmu": fetch_pmu, "winamax": fetch_winamax, "unibet": fetch_unibet, "betclic": fetch_betclic}
+FETCHERS = {"pmu": fetch_pmu, "winamax": fetch_winamax, "unibet": fetch_unibet, "betclic": fetch_betclic, "netbet": fetch_netbet}
 SWAP = {"home": "away", "away": "home"}
 
 

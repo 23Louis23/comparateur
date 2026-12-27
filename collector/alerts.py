@@ -22,7 +22,8 @@ BIG_REF = 6.0        # … si ailleurs la cote ne dépasse pas 6 (entre 15 et 40
 FRESH_MIN = 20       # seules les cotes lues en direct depuis moins de 20 min comptent (Betclic : relu toutes les 15 min)
 REPEAT_HOURS = 24    # une même alerte part au plus une fois par 24 h, même si la ligne ou la cote bouge entre-temps
 MAX_PUSH = 5         # au-delà, un seul message récapitulatif
-BOOK_NAMES = {"unibet": "Unibet", "winamax": "Winamax", "pmu": "PMU", "betclic": "Betclic", "pokerstars": "PokerStars", "bet365": "bet365"}
+BOOK_NAMES = {"unibet": "Unibet", "winamax": "Winamax", "pmu": "PMU", "betclic": "Betclic", "pokerstars": "PokerStars", "bet365": "bet365",
+              "netbet": "NetBet"}
 
 
 def config():

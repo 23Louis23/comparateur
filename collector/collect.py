@@ -23,6 +23,7 @@ sys.path.insert(0, str(HERE / "books"))
 import alerts  # noqa: E402
 import lineups  # noqa: E402
 import betclic  # noqa: E402
+import netbet  # noqa: E402
 import pmu  # noqa: E402
 import stats  # noqa: E402
 import xa  # noqa: E402
@@ -35,7 +36,7 @@ from teams import team  # noqa: E402
 BUILD = HERE / "build"          # dépôt local de la branche « data » (ignoré par git)
 STATE = HERE / "state.json"     # mémoire entre deux passages (ignoré par git)
 REMOTE = "https://github.com/23Louis23/comparateur.git"
-LOCAL_BOOKS = [unibet, winamax, pmu, pokerstars, betclic]
+LOCAL_BOOKS = [unibet, winamax, pmu, pokerstars, betclic, netbet]
 FALLBACK_URL = "https://raw.githubusercontent.com/23Louis23/comparateur/main/docs/nba.json"
 ARROW_MINUTES = 60              # durée d'affichage d'une variation de cote
 STAT_LABELS = {"pts": "Points", "reb": "Rebonds", "ast": "Passes", "3pt": "Paniers à 3 pts", "pra": "Pts + Reb + Pas",
@@ -43,7 +44,8 @@ STAT_LABELS = {"pts": "Points", "reb": "Rebonds", "ast": "Passes", "3pt": "Panie
                "sb": "Int + Contres", "tov": "Balles perdues", "dd": "Double-double", "td": "Triple-double"}
 # Prénoms qu'aucune règle d'écriture ne relie au nom ESPN (surnom, coquille) : joueur par joueur, jamais une règle générale
 ALIASES = {"ron holland": "ronald holland", "alexandre sarr": "alex sarr", "benedict mathurin": "bennedict mathurin",
-           "gregory jackson": "gg jackson", "sviatoslav mykhailiuk": "svi mykhailiuk"}
+           "gregory jackson": "gg jackson", "sviatoslav mykhailiuk": "svi mykhailiuk",
+           "brook robert lopez": "brook lopez"}
 
 
 def log(*a):
@@ -403,7 +405,7 @@ def main():
                 g = board.game(bg.start, bg.home, bg.away)
                 if not g:
                     continue
-                g["updated"][book.NAME] = at
+                g["updated"][book.NAME] = getattr(bg, "at", None) or at  # NetBet : chaque match a sa propre heure de lecture
                 if bg.url:
                     g.setdefault("links", {})[book.NAME] = bg.url
                 for player, stats in bg.lines.items():

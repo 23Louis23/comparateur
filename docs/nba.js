@@ -6,6 +6,7 @@ const BOOKS = {
   bwin:       { name: 'bwin',       color: '#ffcc00', ink: '#111' },
   pokerstars: { name: 'PokerStars', color: '#b3001b' },
   bet365:     { name: 'bet365',     color: '#027b5b', ink: '#ffdf1b' },
+  netbet:     { name: 'NetBet',     color: '#1f4fd8' },
 };
 const STAT_ORDER = ['pts', 'reb', 'ast', '3pt', 'pra', 'pr', 'pa', 'ra', 'stl', 'blk', 'sb', 'tov', 'dd', 'td'];
 const YES_STATS = new Set(['dd', 'td']);  // marchés oui/non : pas de palier

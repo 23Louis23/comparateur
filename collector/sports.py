@@ -50,6 +50,7 @@ sys.path.insert(0, str(HERE / "books"))
 
 import alerts  # noqa: E402
 import europe  # noqa: E402
+import netbet  # noqa: E402
 import pmu  # noqa: E402
 import unibet  # noqa: E402
 import winamax  # noqa: E402
@@ -63,16 +64,16 @@ PLAYER_MAX = 5.0     # …et cotes plus basses seulement
 PLAYER_BIG = (3.0, 4.0)  # énorme erreur sur un joueur : 3 fois la cote des autres, si elle ne dépasse pas 4 (remplaçants : 5 ou 20 selon le site)
 REL_EDGE = 1.40      # et l'écart doit dépasser de 40 % l'écart habituel entre ces deux sites sur ce marché, dans ce match
 FRESH_MIN = 20       # une alerte ne part que sur des cotes lues il y a moins de 20 min
-DETAIL_H = {"pmu": 24, "winamax": 24, "betclic": 24, "unibet": 12}  # pages de match lues jusqu'à N h avant le coup d'envoi
-TOTAL = {"pmu": 140, "winamax": 44, "betclic": 24, "unibet": 12}   # pages de match par passage, tous sports confondus
+DETAIL_H = {"pmu": 24, "winamax": 24, "betclic": 24, "unibet": 12, "netbet": 24}  # pages de match lues jusqu'à N h avant le coup d'envoi
+TOTAL = {"pmu": 140, "winamax": 44, "betclic": 24, "unibet": 12, "netbet": 12}   # pages de match par passage, tous sports confondus
 CAP = {"pmu": 25, "winamax": 8, "betclic": 5}                       # … et pour chaque sport autre que le foot
 CONFIRM = 8          # pages relues en plus par bookmaker pour confirmer un écart
-LIST_EVERY = {"betclic": 60, "unibet": 60}  # minutes : listes en plusieurs pages (une par championnat), relues 1 fois par heure
+LIST_EVERY = {"betclic": 60, "unibet": 60, "netbet": 60}  # minutes : listes en plusieurs pages (une par championnat), relues 1 fois par heure
 MAX_PUSH = 10        # alertes envoyées une par une à chaque passage ; au-delà, un seul message les regroupe
 STATE = HERE / "build" / "sports-state.json"
 CACHE = HERE / "build" / "cache-sports.json"
 PAGE = HERE / "build" / "gaps-sports.json"  # écarts en cours, publiés sur le site par collect.py
-BOOK_NAMES = {"pmu": "PMU", "winamax": "Winamax", "betclic": "Betclic", "unibet": "Unibet"}
+BOOK_NAMES = {"pmu": "PMU", "winamax": "Winamax", "betclic": "Betclic", "unibet": "Unibet", "netbet": "NetBet"}
 BETCLIC = "https://www.betclic.fr"
 UNIBET = "https://www.unibet.fr"
 EXCLUDE = re.compile(r"virtu|e-?soccer|\besports?\b|cyber|\bfifa\b|\bsrl\b|simulat", re.I)  # matchs virtuels
@@ -87,12 +88,12 @@ SPORTS = {
              "betclic_comps": ["ligue-1-mcdonald-s-c4", "ligue-2-bkt-c19", "angl-premier-league-c3", "espagne-laliga-c7",
                                "italie-serie-a-c6", "allemagne-bundesliga-c5", "ligue-des-champions-c8", "ligue-europa-c3453",
                                "ligue-conference-c28946"],
-             "unibet": "/paris-football",
+             "netbet": "football", "unibet": "/paris-football",
              "unibet_comps": ["france/ligue-1-mcdonalds", "france/ligue-2-bkt", "angleterre/premier-league", "espagne/laliga",
                               "italie/serie-a", "allemagne/bundesliga-1", "coupes-d-europe/ligue-des-champions",
                               "coupes-d-europe/ligue-europa", "coupes-d-europe/ligue-conference"],
              "gap": {},
-             "cap": {"pmu": 80, "winamax": 24, "betclic": 12, "unibet": 12}},
+             "cap": {"pmu": 80, "winamax": 24, "betclic": 12, "unibet": 12, "netbet": 12}},
     "hockey": {"name": "Hockey", "label": "en hockey", "emoji": "🏒", "tag": "ice_hockey", "unit": "buts",
                "pmu": "ice_hockey", "winamax": 4, "betclic": "/hockey-sur-glace-sice_hockey", "betclic_comps": ["nhl-c83"],
                "full": {"Temps réglementaire"}, "ot": {"Prolongations et séance de tirs au but incluses"},
@@ -669,8 +670,60 @@ def detail_unibet(g, d):
     return True
 
 
-LISTS = {"pmu": list_pmu, "winamax": list_winamax, "betclic": list_betclic, "unibet": list_unibet}
-DETAILS = {"pmu": detail_pmu, "winamax": detail_winamax, "betclic": detail_betclic, "unibet": detail_unibet}
+# ------------------------------------------------------------------ NetBet (foot)
+NETBET = {"Qui va gagner le match ?": "res", "Qui va gagner le match ? (remboursé si match nul)": "dnb",
+          "Plus ou moins de buts ?": "tot", "Les 2 équipes marquent ?": "btts", "Handicap 2 choix - Qui va gagner le match ?": "hcp",
+          "Handicap 3 choix - Qui va gagner le match ?": "eh",
+          "Buteur": "sc", "Qui va marquer 2 buts ou + ?": "sc2", "Passeur décisif": "as", "Joueur décisif": "dec"}
+
+
+def list_netbet(sp):
+    top = get("%s/%s" % (netbet.BASE, sp["netbet"]))
+    found = {e["id"]: e for e in netbet.events(top)}
+    for c in netbet.competitions(top, sp["netbet"]):
+        if not c.endswith("-f"):  # championnats féminins
+            found.update({e["id"]: e for e in netbet.events(netbet.page(netbet.BASE + c))})
+    return [Game("netbet", e["start"], e["home"], e["away"], e["league"], e["url"], e["id"], sp) for e in found.values()
+            if now() < e["start"] < now() + timedelta(hours=DETAIL_H["netbet"] + 1) and not EXCLUDE.search(e["league"])]
+
+
+def detail_netbet(g, d):
+    raw = netbet.page(g.url)
+    if raw is None:
+        return False
+    for title, outs in netbet.bets(raw):
+        netbet_market(d, title, outs)
+    return True
+
+
+def netbet_market(g, title, outs):
+    """Titres exacts seulement (« Buteur ou son remplaçant marque » est une autre règle que « Buteur »)."""
+    kind, team = NETBET.get(title), "mi-temps" not in title and re.match(r"^Plus ou moins de buts pour (.*\S) \?$", title)
+    for lab, x in outs:
+        side, line = ou(lab)
+        if kind in PLAYER_KINDS:
+            g.player(kind, lab, x)
+        elif kind in ("res", "dnb"):
+            s = who(g, lab)
+            if s and (s != "draw" or kind == "res"):
+                g.add("%s|%s" % (kind, s), x)
+        elif kind == "tot" and side:
+            g.add("tot|%s|%s" % (line, side), x)
+        elif team and side and g.side(team.group(1)):
+            g.add("tt|%s|%s|%s" % (g.side(team.group(1)), line, side), x)
+        elif kind == "btts" and plain(lab) in ("oui", "non"):
+            g.add("btts|" + ("yes" if plain(lab) == "oui" else "no"), x)
+        elif kind in ("hcp", "eh"):  # « (-1) Aston Villa », « (-1) Nul » (ligne de l'équipe à domicile), « (+1) Liverpool »
+            m = re.match(r"^\(([+-]?[\d.,]+)\) (.*\S)$", lab)
+            s = m and who(g, m.group(2))
+            if s and kind == "hcp" and s != "draw":
+                g.add("hcp|%s|%s" % (s, key_line(m.group(1))), x)
+            elif s and kind == "eh":
+                g.add("eh|%s|%s" % (key_line(0.0 - num(m.group(1)) if s == "away" else m.group(1)), s), x)
+
+
+LISTS = {"pmu": list_pmu, "winamax": list_winamax, "betclic": list_betclic, "unibet": list_unibet, "netbet": list_netbet}
+DETAILS = {"pmu": detail_pmu, "winamax": detail_winamax, "betclic": detail_betclic, "unibet": detail_unibet, "netbet": detail_netbet}
 
 
 def get_list(b, sp, cache):
@@ -742,7 +795,7 @@ def group_games(per_book):
             return None
         return cands[0]
 
-    for b in ("pmu", "winamax", "betclic"):  # bookmakers qui donnent l'heure du match dans leur liste
+    for b in ("pmu", "winamax", "betclic", "netbet"):  # bookmakers qui donnent l'heure du match dans leur liste
         for g in per_book.get(b, []):
             c = best(g, b)
             if c:
@@ -796,7 +849,7 @@ def fetch_details(todo):
             except Exception as e:  # noqa: BLE001
                 log("%s : page illisible (%s) %s" % (b, type(e).__name__, g.url))
         return n
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(max_workers=len(DETAILS)) as pool:
         futs = {b: pool.submit(run, b, games) for b, games in todo.items() if games}
         return {b: f.result() for b, f in futs.items()}
 
