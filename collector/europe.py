@@ -20,6 +20,7 @@ Usage : python3 collector/europe.py [--dry]   (--dry : affiche les alertes sans 
 import html as htmllib
 import json
 import re
+import statistics
 import sys
 import traceback
 import unicodedata
@@ -33,12 +34,14 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE / "books"))
 
 import alerts  # noqa: E402
+import betclic  # noqa: E402
 import pmu  # noqa: E402
 import unibet  # noqa: E402
 import winamax  # noqa: E402
 from common import get, iso, norm_name, now, over_cut, price  # noqa: E402
 
 EDGE = 1.50          # meilleure cote ≥ autre cote × 1,50
+REL_EDGE = 1.40      # joueurs, avec Betclic : alerte si l'écart dépasse aussi de 40 % l'écart habituel entre les deux sites dans ce match
 MAX_ODDS = 6.0       # au-delà, les écarts entre bookmakers sont normaux
 HCP_FAV = 1.60       # favori net (cote moyenne au vainqueur), pour --diag
 HORIZON_H = 48
@@ -133,6 +136,58 @@ def same_game(a, b):
     if close(ah, ba) and close(aa, bh):
         return True, True
     return False, False
+
+
+def name_parts(name):
+    """« a j lawson » → [« aj », « lawson »] : les initiales séparées n'en font qu'une."""
+    out, initials = [], ""
+    for w in name.split():
+        if len(w) == 1:
+            initials += w
+            continue
+        out += [initials] * bool(initials) + [w]
+        initials = ""
+    return out + [initials] * bool(initials)
+
+
+def same_player(a, b):
+    """Même joueur écrit autrement, dans un même match : « lawson a j » / « aj lawson », « vince hunter » / « vincent
+    hunter », « d funderburk » / « derek funderburk ». Il faut le même nom de famille et un début de prénom commun."""
+    x, y = name_parts(a), name_parts(b)
+    if sorted(x) == sorted(y):
+        return True
+    if len(x) < 2 or len(y) < 2 or x[-1] != y[-1] or len(x[-1]) < 3:
+        return False
+    f, g = sorted((x[0], y[0]), key=len)
+    return g.startswith(f) or len(f) >= 3 and f[:3] == g[:3]
+
+
+def unify_players(members):
+    """Donne à chaque joueur le même nom chez tous les bookmakers d'un match (celui du premier qui le propose)."""
+    known = []  # noms retenus
+    for g, _ in members.values():
+        names = {k.split("|")[1] for k in g.sel if k.startswith(("p|", "pl|"))}
+        ren = {}
+        for n in sorted(names - set(known)):
+            c = [k for k in known if k not in names and same_player(k, n)]
+            if len(c) == 1 and sum(same_player(c[0], o) for o in names) == 1:  # aucun doute possible (frères, homonymes)
+                ren[n] = c[0]
+        if ren:
+            sel = {}
+            for k, o in g.sel.items():
+                w = k.split("|")
+                if w[0] in ("p", "pl") and w[1] in ren:
+                    w[1] = ren[w[1]]
+                sel["|".join(w)] = o
+            g.sel = sel
+        known += sorted({ren.get(n, n) for n in names} - set(known))
+
+
+def usual_ratio(members, b1, b2, prefix):
+    """Écart habituel entre deux bookmakers dans ce match : médiane de cote(b1) / cote(b2) sur les paris communs."""
+    x, y = members[b1][0].sel, members[b2][0].sel
+    r = [o / y[k] for k, o in x.items() if k.startswith(prefix) and k in y]
+    return statistics.median(r) if len(r) >= 5 else 1.0
 
 
 def swap(key):
@@ -257,9 +312,9 @@ def fetch_unibet():
     leagues = sorted(set(re.findall(r'href="/paris-basketball/([a-z0-9-]+/[a-z0-9-]+)/\d+/', home_page)))
     links = set(re.findall(r'href="(/paris-basketball/[a-z0-9-]+/[a-z0-9-]+/(\d+)/[a-z0-9-]+-vs-[a-z0-9-]+)"', home_page))
     for lg in leagues:
-        if lg.startswith("usa/") or EXCLUDE.search(lg.replace("-", " ")) or lg.endswith("-f") or "femmes" in lg:
+        if lg.startswith(("usa/", "cotes-boostees")) or EXCLUDE.search(lg.replace("-", " ")) or lg.endswith("-f") or "femmes" in lg:
             continue
-        links |= set(re.findall(r'href="(/paris-basketball/%s/(\d+)/[a-z0-9-]+-vs-[a-z0-9-]+)"' % re.escape(lg), get(unibet.BASE + "/paris-basketball/" + lg)))
+        links |= set(re.findall(r'href="(/paris-basketball/%s/(\d+)/[a-z0-9-]+-vs-[a-z0-9-]+)"' % re.escape(lg), page(unibet.BASE + "/paris-basketball/" + lg) or ""))
     links |= set(re.findall(r'href="(/paris-basketball/usa/nba/(\d+)/[a-z0-9-]+-vs-[a-z0-9-]+)"', get(unibet.BASE + "/paris-basketball/usa/nba")))
     games = []
     for path, eid in sorted(links):
@@ -280,9 +335,9 @@ def fetch_unibet():
         g = EGame("unibet", start, a, b, lg, unibet.BASE + path, nba)
         regular = {}  # handicap « temps réglementaire » : seulement si celui du match (prolongations incluses) manque (NBA)
         for group in ev.get("groupedMarkets") or []:
-            gd = group.get("description") or ""
             kind, stat = unibet.classify(group)
             for market in group.get("markets") or []:
+                gd = unibet.full_title(group, market)
                 md = market.get("description") or ""
                 for o in market.get("outcomes") or []:
                     if o.get("suspended") or o.get("hidden") or str(o.get("eventId", eid)) != str(eid):
@@ -302,7 +357,7 @@ def fetch_unibet():
                         side = "over" if d.startswith("Plus") else "under" if d.startswith("Moins") else None
                         if s and side and o.get("spread") is not None:
                             g.add("tt|%s|%s|%s" % (s, key_line(o["spread"]), side), o.get("price"))
-                    elif gd in ("Face à Face Handicap Points - Match", "Face à Face Handicap Points - TR"):
+                    elif re.match(r"^Face à Face Handicap Points - (Match|TR|Temps réglementaire)$", gd):
                         s = g.side(d.split(" [")[0])
                         if s and o.get("spread") is not None:
                             key = "hcp|%s|%s" % (s, key_line(o["spread"]))
@@ -375,8 +430,19 @@ def fetch_betclic():
             for sc in (p.get("match") or {}).get("subCategories") or []:
                 for mk in sc.get("markets") or []:
                     name = mk.get("name") or ""
+                    stat = None if betclic.NOT_SINGLE.search(name) or "joueur" not in name else \
+                        next((st for pat, st in betclic.STATS if re.search(pat, name, re.I)), None)
+                    for sl in (mk.get("sliders") or []) if stat and "(paliers)" in name else []:  # un curseur par joueur
+                        for v in sl.get("sliderValues") or []:
+                            for lab, odds in bc_sels({"mainSelections": v.get("selections")}):
+                                m = re.match(r"^\+ de ([\d.,]+)$", lab)
+                                if m and sl.get("name") and "&" not in sl["name"]:
+                                    g.add("p|%s|%s|%d" % (norm_name(sl["name"]), stat, over_cut(m.group(1))), odds)
                     for lab, odds in bc_sels(mk):
-                        if name == "Vainqueur du match":
+                        m = re.match(r"^(.*\S) ([+-]) de ([\d.,]+)$", lab) if stat and "(+/-)" in name else None
+                        if m:
+                            g.add("pl|%s|%s|%s|%s" % (norm_name(m.group(1)), stat, key_line(m.group(3)), "over" if m.group(2) == "+" else "under"), odds)
+                        elif name == "Vainqueur du match":
                             side = g.side(lab)
                             if side:
                                 g.add("win|" + side, odds)
@@ -539,6 +605,8 @@ def main():
                     break
             else:
                 groups.append((g, {b: (g, False)}))
+    for _, members in groups:
+        unify_players(members)
 
     state = json.loads(STATE.read_text()) if STATE.exists() else {}
     sent = state.setdefault("sent", {})
@@ -652,6 +720,10 @@ def main():
         k = alerts.subject_eu("%s|%s|%s|%s" % (ref.home, ref.away, ref.start.date(), key))
         if k in recent:
             continue
+        second_b = sorted(by, key=lambda b: -by[b])[1]
+        if key.startswith("p|") and "betclic" in (bb, second_b) and not alerts.big_error(best, by[second_b]) \
+                and best < by[second_b] * usual_ratio(members, bb, second_b, "p|") * REL_EDGE:
+            continue  # Betclic est plus haut (ou plus bas) sur presque tous les joueurs du match : sur le site, sans alerte
         what = describe(key, ref.home, ref.away)
         league = members.get(bb, (ref, False))[0].league or ref.league
         rest = " · ".join("%s %s" % (BOOK_NAMES[b], alerts.odds_fr(o)) for b, o in sorted(by.items(), key=lambda kv: -kv[1]) if b != bb)

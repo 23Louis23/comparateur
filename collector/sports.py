@@ -51,6 +51,7 @@ sys.path.insert(0, str(HERE / "books"))
 import alerts  # noqa: E402
 import europe  # noqa: E402
 import pmu  # noqa: E402
+import unibet  # noqa: E402
 import winamax  # noqa: E402
 from common import Blocked, get, iso, now  # noqa: E402
 from europe import EGame, bc_sels, bc_state, close, key_line, num, when  # noqa: E402
@@ -62,8 +63,8 @@ PLAYER_MAX = 5.0     # …et cotes plus basses seulement
 PLAYER_BIG = (3.0, 4.0)  # énorme erreur sur un joueur : 3 fois la cote des autres, si elle ne dépasse pas 4 (remplaçants : 5 ou 20 selon le site)
 REL_EDGE = 1.40      # et l'écart doit dépasser de 40 % l'écart habituel entre ces deux sites sur ce marché, dans ce match
 FRESH_MIN = 20       # une alerte ne part que sur des cotes lues il y a moins de 20 min
-DETAIL_H = {"pmu": 24, "winamax": 24, "betclic": 24, "unibet": 6}  # pages de match lues jusqu'à N h avant le coup d'envoi
-TOTAL = {"pmu": 140, "winamax": 44, "betclic": 24, "unibet": 6}    # pages de match par passage, tous sports confondus
+DETAIL_H = {"pmu": 24, "winamax": 24, "betclic": 24, "unibet": 12}  # pages de match lues jusqu'à N h avant le coup d'envoi
+TOTAL = {"pmu": 140, "winamax": 44, "betclic": 24, "unibet": 12}   # pages de match par passage, tous sports confondus
 CAP = {"pmu": 25, "winamax": 8, "betclic": 5}                       # … et pour chaque sport autre que le foot
 CONFIRM = 8          # pages relues en plus par bookmaker pour confirmer un écart
 LIST_EVERY = {"betclic": 60, "unibet": 60}  # minutes : listes en plusieurs pages (une par championnat), relues 1 fois par heure
@@ -91,7 +92,7 @@ SPORTS = {
                               "italie/serie-a", "allemagne/bundesliga-1", "coupes-d-europe/ligue-des-champions",
                               "coupes-d-europe/ligue-europa", "coupes-d-europe/ligue-conference"],
              "gap": {},
-             "cap": {"pmu": 80, "winamax": 24, "betclic": 12, "unibet": 6}},
+             "cap": {"pmu": 80, "winamax": 24, "betclic": 12, "unibet": 12}},
     "hockey": {"name": "Hockey", "label": "en hockey", "emoji": "🏒", "tag": "ice_hockey", "unit": "buts",
                "pmu": "ice_hockey", "winamax": 4, "betclic": "/hockey-sur-glace-sice_hockey", "betclic_comps": ["nhl-c83"],
                "full": {"Temps réglementaire"}, "ot": {"Prolongations et séance de tirs au but incluses"},
@@ -639,6 +640,12 @@ def list_unibet(sp):
         for path, eid, slug in set(re.findall(r'href="(%s/%s/(\d+)/([a-z0-9-]+-vs-[a-z0-9-]+))"' % (re.escape(sp["unibet"]), re.escape(c)), h)):
             home, _, away = slug.partition("-vs-")
             out.append(Game("unibet", None, home.replace("-", " "), away.replace("-", " "), c.split("/")[-1], UNIBET + path, eid, sp))
+    seen = {g.eid for g in out}  # matchs du jour des autres championnats, tous sur la page d'accueil du sport
+    for path, c, eid, slug in set(re.findall(r'href="(%s/([a-z0-9-]+/[a-z0-9-]+)/(\d+)/([a-z0-9-]+-vs-[a-z0-9-]+))"' % re.escape(sp["unibet"]),
+                                             get(UNIBET + sp["unibet"]))):
+        if eid not in seen and not c.startswith("cotes-boostees") and not c.endswith("-f") and not EXCLUDE.search(c):
+            home, _, away = slug.partition("-vs-")
+            out.append(Game("unibet", None, home.replace("-", " "), away.replace("-", " "), c.split("/")[-1], UNIBET + path, eid, sp))
     return out
 
 
@@ -654,8 +661,8 @@ def detail_unibet(g, d):
     if a and b:
         d.home, d.away = a, b
     for group in ev.get("groupedMarkets") or []:
-        gd = group.get("description") or ""
         for market in group.get("markets") or []:
+            gd = unibet.full_title(group, market)
             outs = [((o.get("description") or "").strip(), o) for o in market.get("outcomes") or []
                     if not o.get("suspended") and not o.get("hidden") and str(o.get("eventId", g.eid)) == str(g.eid)]
             unibet_market(d, gd, market.get("description") or "", outs)

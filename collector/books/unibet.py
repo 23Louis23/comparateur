@@ -32,6 +32,13 @@ def match_url(eid, slug="match"):
     return "%s/paris-basketball/usa/nba/%s/%s" % (BASE, eid, slug)
 
 
+def full_title(group, market):
+    """Nom du groupe de marchés avec sa période : depuis décembre 2026, Unibet écrit « Plus / Moins Points » tout court pour
+    le match entier et range la période à part (« Match », « 80 Mins », « 90 Mins ») → « Plus / Moins Points - 80 Mins »."""
+    name, period = (group.get("description") or "").strip(), (market.get("period") or "").strip()
+    return name if not period or name.lower().endswith(period.lower()) else "%s - %s" % (name, period)
+
+
 def classify(group):
     gid, label = group.get("id"), group.get("description") or ""
     if gid in COMBOS:

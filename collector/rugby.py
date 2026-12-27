@@ -328,8 +328,9 @@ def fetch_unibet():
     leagues = sorted(set(re.findall(r'href="/paris-rugby/([a-z0-9-]+/[a-z0-9-]+)/\d+/', home_page)))
     links = set(re.findall(r'href="(/paris-rugby/[a-z0-9-]+/[a-z0-9-]+/\d+/[a-z0-9-]+-vs-[a-z0-9-]+)"', home_page))
     for lg in leagues:
-        if not EXCLUDE.search(lg.replace("-", " ")) and not lg.endswith("-f"):
-            links |= set(re.findall(r'href="(/paris-rugby/%s/\d+/[a-z0-9-]+-vs-[a-z0-9-]+)"' % re.escape(lg), get(unibet.BASE + "/paris-rugby/" + lg)))
+        if not EXCLUDE.search(lg.replace("-", " ")) and not lg.endswith("-f") and not lg.startswith("cotes-boostees"):
+            # page() : un championnat dont la page a disparu (404) est sauté, sans perdre tous les autres
+            links |= set(re.findall(r'href="(/paris-rugby/%s/\d+/[a-z0-9-]+-vs-[a-z0-9-]+)"' % re.escape(lg), page(unibet.BASE + "/paris-rugby/" + lg) or ""))
     games = []
     for path in sorted(links):
         lg = "/".join(path.split("/")[2:4])
@@ -347,8 +348,8 @@ def fetch_unibet():
             continue
         g = EGame("unibet", start, a, b, lg, unibet.BASE + path)
         for group in ev.get("groupedMarkets") or []:
-            gd = group.get("description") or ""
             for market in group.get("markets") or []:
+                gd = unibet.full_title(group, market)
                 outs = [o for o in market.get("outcomes") or [] if not o.get("suspended") and not o.get("hidden")]
                 unibet_market(g, gd, outs, market.get("description") or "")
         games.append(g)
@@ -381,6 +382,11 @@ def unibet_market(g, gd, outs, md=""):
             side = "over" if d.startswith("Plus") else "under" if d.startswith("Moins") else None
             if side:
                 g.add("%stot|%s|%s" % (pre, key_line(o["spread"]), side), x)
+        elif gd == "Plus / Moins Points - Equipe - 80 Mins" and o.get("spread") is not None:
+            tm = re.match(r"^Plus / Moins Point\(s\) - (.*\S)\s+[\d.,]+$", md)
+            s, side = tm and g.side(tm.group(1)), "over" if d.startswith("Plus") else "under" if d.startswith("Moins") else None
+            if s and side:
+                g.add("tt|%s|%s|%s" % (s, key_line(o["spread"]), side), x)
         elif gd.startswith("Double Chance") and (full or half):
             k = dc(g, d) or {"1N": "home", "1X": "home", "N2": "away", "X2": "away", "12": "any"}.get(d.replace(" ", ""))
             if k:
@@ -388,7 +394,7 @@ def unibet_market(g, gd, outs, md=""):
         elif gd.startswith("Mi-temps / Fin de match") or gd.startswith("Mi-Temps / Fin de Match"):
             if htft(g, d):
                 g.add("htft|" + htft(g, d), x)
-        elif gd == "Marqueur d'essai":  # groupe de deux marchés : « Marqueur essai » et « 1er Marqueur essai » (5 fois plus haut)
+        elif re.match(r"^Marqueur d'essai( - (80 Mins|Match))?$", gd):  # groupe de deux marchés : « Marqueur essai » et « 1er Marqueur essai » (5 fois plus haut)
             title = {"marqueur essai": "Marqueur d'essai", "1er marqueur essai": "1er marqueur d'essai"}.get(md.strip().lower())
             if title:
                 try_market(title, g, [(d, x)])
