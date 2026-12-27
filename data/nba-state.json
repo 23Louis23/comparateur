@@ -1,6 +1,6 @@
 {
  "month": "2026-12",
- "used": 62,
+ "used": 63,
  "cache": {
   "books": {
    "bet365": "bet365.fr",
@@ -3550,6 +3550,6 @@
   "pokerstars.fr": "2026-12-27T19:55:07Z"
  },
  "status": "ok",
- "lastRun": "2026-12-26T23:13:37Z",
- "nextGame": null
+ "lastRun": "2026-12-27T16:25:58Z",
+ "nextGame": "2026-12-27T20:30:00Z"
 }
