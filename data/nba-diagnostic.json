@@ -1,43 +1,43 @@
 {
- "run": "2026-12-28T17:41:56Z",
+ "run": "2026-12-29T16:46:17Z",
  "bookmakers": {
-  "bet365": "cotes reçues"
+  "bet365": "cotes reçues",
+  "pokerstars": "aucune cote NBA"
  },
  "par_bookmaker": {
   "bet365": {
-   "3pt": 328,
-   "dd": 47,
-   "blk": 218,
-   "td": 9,
-   "reb": 214,
-   "ast": 216,
-   "pts": 340,
-   "stl": 282
+   "3pt": 736,
+   "stl": 581,
+   "blk": 462,
+   "dd": 92,
+   "reb": 434,
+   "pts": 745,
+   "ast": 463,
+   "td": 24
   }
  },
  "non_reconnus": {
-  "Over Under Player Rebounds First Quarter [p1, ligne 0.5, issues Over/Under]": 4,
-  "Over Under Player Points First Quarter [p1, ligne 2.5, issues Over/Under]": 4,
-  "Over Under Player Points First Quarter [p1, ligne 5.5, issues Over/Under]": 3,
-  "Over Under Player Assists First Quarter [p1, ligne 1.5, issues Over/Under]": 4,
-  "Over Under Player Points First Quarter [p1, ligne 6.5, issues Over/Under]": 4,
-  "Over Under Player Points First Quarter [p1, ligne 3.5, issues Over/Under]": 4,
-  "Over Under Player Rebounds First Quarter [p1, ligne 4.5, issues Over/Under]": 4,
-  "Over Under Player Assists First Quarter [p1, ligne 4.5, issues Over/Under]": 4,
-  "Over Under Player Assists First Quarter [p1, ligne 0.5, issues Over/Under]": 4,
-  "Over Under Player Points First Quarter [p1, ligne 4.5, issues Over/Under]": 4,
-  "Over Under Player Rebounds First Quarter [p1, ligne 1.5, issues Over/Under]": 4,
-  "Player First Point [result, ligne 0.0, issues Yes/No]": 4,
-  "Over Under Player Points First Quarter [p1, ligne 1.5, issues Over/Under]": 3,
-  "Over Under Player Assists First Quarter [p1, ligne 2.5, issues Over/Under]": 4,
-  "Over Under Player Rebounds First Quarter [p1, ligne 2.5, issues Over/Under]": 4,
-  "Over Under Player Points First Quarter [p1, ligne 9.5, issues Over/Under]": 4,
-  "Over Under Player Points First Quarter [p1, ligne 0.5, issues Over/Under]": 2,
-  "Over Under Player Points First Quarter [p1, ligne 8.5, issues Over/Under]": 1,
-  "Over Under Player Points First Quarter [p1, ligne 10.5, issues Over/Under]": 1,
-  "Over Under Player Rebounds First Quarter [p1, ligne 3.5, issues Over/Under]": 1,
-  "Over Under Player Points First Quarter [p1, ligne 7.5, issues Over/Under]": 1,
-  "Over Under Player Assists First Quarter [p1, ligne 3.5, issues Over/Under]": 1
+  "Over Under Player Points First Quarter [p1, ligne 2.5, issues Over/Under]": 9,
+  "Over Under Player Rebounds First Quarter [p1, ligne 0.5, issues Over/Under]": 9,
+  "Over Under Player Points First Quarter [p1, ligne 5.5, issues Over/Under]": 7,
+  "Over Under Player Rebounds First Quarter [p1, ligne 4.5, issues Over/Under]": 9,
+  "Over Under Player Points First Quarter [p1, ligne 0.5, issues Over/Under]": 4,
+  "Over Under Player Assists First Quarter [p1, ligne 1.5, issues Over/Under]": 9,
+  "Player First Point [result, ligne 0.0, issues Yes/No]": 9,
+  "Over Under Player Assists First Quarter [p1, ligne 0.5, issues Over/Under]": 9,
+  "Over Under Player Assists First Quarter [p1, ligne 4.5, issues Over/Under]": 9,
+  "Over Under Player Points First Quarter [p1, ligne 6.5, issues Over/Under]": 9,
+  "Over Under Player Points First Quarter [p1, ligne 3.5, issues Over/Under]": 9,
+  "Over Under Player Rebounds First Quarter [p1, ligne 1.5, issues Over/Under]": 9,
+  "Over Under Player Points First Quarter [p1, ligne 4.5, issues Over/Under]": 9,
+  "Over Under Player Assists First Quarter [p1, ligne 2.5, issues Over/Under]": 9,
+  "Over Under Player Points First Quarter [p1, ligne 1.5, issues Over/Under]": 9,
+  "Over Under Player Points First Quarter [p1, ligne 9.5, issues Over/Under]": 9,
+  "Over Under Player Rebounds First Quarter [p1, ligne 2.5, issues Over/Under]": 9,
+  "Over Under Player Rebounds First Quarter [p1, ligne 3.5, issues Over/Under]": 3,
+  "Over Under Player Points First Quarter [p1, ligne 8.5, issues Over/Under]": 2,
+  "Over Under Player Points First Quarter [p1, ligne 7.5, issues Over/Under]": 3,
+  "Over Under Player Points First Quarter [p1, ligne 11.5, issues Over/Under]": 1
  },
  "formats_paliers": {}
 }
